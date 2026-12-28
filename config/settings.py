@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "django.contrib.humanize",
     "rest_framework",
     "core",
+    "ledger",
 ]
 
 MIDDLEWARE = [
