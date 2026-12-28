@@ -42,12 +42,6 @@ Pure ML scores strongly on noisy variants of known merchants but slightly trails
 git clone https://github.com/Kartikshri234/paysense.git
 cd paysense
 
-python -m venv .venv
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-# macOS / Linux
-# source .venv/bin/activate
-
 pip install -r requirements.txt
 cp .env.example .env
 
