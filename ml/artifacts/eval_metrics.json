@@ -1,0 +1,65 @@
+{
+  "dataset_size": 1500,
+  "categories": 15,
+  "validation_split": {
+    "samples": 282,
+    "baseline_macro_f1": 0.7115,
+    "baseline_accuracy": 0.6773,
+    "ml_macro_f1": 0.9784,
+    "ml_accuracy": 0.9787,
+    "hybrid_macro_f1": 0.9466,
+    "hybrid_accuracy": 0.9397
+  },
+  "unseen_merchant_split": {
+    "samples": 375,
+    "baseline_macro_f1": 0.6213,
+    "ml_macro_f1": 0.5736,
+    "ml_accuracy": 0.5813,
+    "hybrid_macro_f1": 0.6881,
+    "hybrid_accuracy": 0.6133
+  },
+  "per_class_f1": {
+    "bills": 0.9714,
+    "education": 0.973,
+    "entertainment": 0.9444,
+    "food": 0.973,
+    "groceries": 0.9444,
+    "health": 0.973,
+    "income": 1.0,
+    "investments": 0.973,
+    "other": 0.7037,
+    "personal": 1.0,
+    "rent": 0.973,
+    "shopping": 0.8824,
+    "subscriptions": 0.9143,
+    "transfers": 1.0,
+    "travel": 0.973
+  },
+  "top_unseen_confusions": [
+    {
+      "true": "shopping",
+      "predicted": "other",
+      "count": 15
+    },
+    {
+      "true": "transfers",
+      "predicted": "other",
+      "count": 13
+    },
+    {
+      "true": "personal",
+      "predicted": "other",
+      "count": 13
+    },
+    {
+      "true": "subscriptions",
+      "predicted": "other",
+      "count": 12
+    },
+    {
+      "true": "entertainment",
+      "predicted": "other",
+      "count": 12
+    }
+  ]
+}

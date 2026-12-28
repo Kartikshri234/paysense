@@ -11,19 +11,19 @@
 {% if metrics %}
   <div class="grid-4">
     <div class="card">
-      <div class="kpi-label">Validation macro F1 (ML)</div>
-      <div class="kpi-value tabular text-good">{{ metrics.validation_split.ml_macro_f1|floatformat:3 }}</div>
-      <div class="kpi-note">Rule baseline: {{ metrics.validation_split.baseline_macro_f1|floatformat:3 }}</div>
+      <div class="kpi-label">Validation macro F1 (Hybrid)</div>
+      <div class="kpi-value tabular text-good">{{ metrics.validation_split.hybrid_macro_f1|floatformat:3 }}</div>
+      <div class="kpi-note">ML only: {{ metrics.validation_split.ml_macro_f1|floatformat:3 }} · Rules: {{ metrics.validation_split.baseline_macro_f1|floatformat:3 }}</div>
     </div>
     <div class="card">
-      <div class="kpi-label">Validation accuracy (ML)</div>
-      <div class="kpi-value tabular">{{ metrics.validation_split.ml_accuracy|floatformat:3 }}</div>
-      <div class="kpi-note">Rule baseline: {{ metrics.validation_split.baseline_accuracy|floatformat:3 }}</div>
+      <div class="kpi-label">Validation accuracy (Hybrid)</div>
+      <div class="kpi-value tabular">{{ metrics.validation_split.hybrid_accuracy|floatformat:3 }}</div>
+      <div class="kpi-note">Rules baseline: {{ metrics.validation_split.baseline_accuracy|floatformat:3 }}</div>
     </div>
     <div class="card">
-      <div class="kpi-label">Unseen merchants F1 (ML)</div>
-      <div class="kpi-value tabular text-good">{{ metrics.unseen_merchant_split.ml_macro_f1|floatformat:3 }}</div>
-      <div class="kpi-note">Rule baseline: {{ metrics.unseen_merchant_split.baseline_macro_f1|floatformat:3 }}</div>
+      <div class="kpi-label">Unseen merchants F1 (Hybrid)</div>
+      <div class="kpi-value tabular text-good">{{ metrics.unseen_merchant_split.hybrid_macro_f1|floatformat:3 }}</div>
+      <div class="kpi-note">ML only: {{ metrics.unseen_merchant_split.ml_macro_f1|floatformat:3 }} · Rules: {{ metrics.unseen_merchant_split.baseline_macro_f1|floatformat:3 }}</div>
     </div>
     <div class="card">
       <div class="kpi-label">Dataset size</div>

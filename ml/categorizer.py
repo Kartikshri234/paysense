@@ -29,10 +29,16 @@ BASELINE_KEYWORDS: dict[str, list[str]] = {
 }
 
 
+NOISE_TOKENS_RE = re.compile(
+    r"\b(?:upi|dr|cr|pvt|ltd|online|store|india|ind|bpl|blr|payments?|transfer|services?|technologies?)\b"
+)
+
+
 def normalize_for_model(text: str) -> str:
     cleaned = (text or "").lower()
     cleaned = re.sub(r"\b\d{6,}\b", " ", cleaned)
     cleaned = re.sub(r"[/\\|_:@.\-]+", " ", cleaned)
+    cleaned = NOISE_TOKENS_RE.sub(" ", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned
 
@@ -84,10 +90,11 @@ def predict_category(
     merchant_raw: str = "",
     vpa: str = "",
     direction: str = "debit",
-    min_confidence: float = 0.28,
+    min_confidence: float = 0.42,
 ) -> tuple[str, float, str]:
     """Return (category_slug, confidence, method) where method is 'ml' or 'rule'."""
-    combined = normalize_for_model(f"{merchant_clean} {merchant_raw} {vpa}")
+    raw_combined = f"{merchant_clean} {merchant_raw} {vpa}".strip()
+    combined = normalize_for_model(raw_combined)
     if not combined:
         return ("income" if direction == "credit" else "other"), 0.0, "rule"
 
@@ -100,9 +107,9 @@ def predict_category(
     if confidence >= min_confidence:
         # Avoid classifying plain debits as income on ambiguous strings.
         if direction == "debit" and best_label == "income":
-            fallback = predict_baseline(combined, direction=direction)
+            fallback = predict_baseline(raw_combined, direction=direction)
             return fallback, round(confidence, 4), "rule"
         return best_label, round(confidence, 4), "ml"
 
-    fallback = predict_baseline(combined, direction=direction)
+    fallback = predict_baseline(raw_combined, direction=direction)
     return fallback, round(confidence, 4), "rule"
