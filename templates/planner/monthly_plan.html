@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Monthly Plan · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Monthly plan & savings optimizer</h1>
+    <p class="page-subtitle">{{ month_label }} · Drag the savings slider to preview how category caps, daily limits, and goal ETAs adjust via constraint optimization.</p>
+  </div>
+</div>
+
+<div class="grid-main-side">
+  <div class="card">
+    <h2>What-if savings simulator</h2>
+    <p id="optimizerSummary" class="alert alert-info" style="margin:0 0 14px;">{{ preview.summary }}</p>
+
+    <form method="post" id="planForm">
+      {% csrf_token %}
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+        <label for="savingsSlider" style="font-weight:600;">Monthly savings target</label>
+        <div class="kpi-value tabular text-good" id="savingsValue">₹{{ preview.effective_savings|floatformat:0|intcomma }}</div>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="savingsSlider" min="0" max="{{ slider_max }}" step="250" value="{{ preview.requested_savings|floatformat:0 }}" data-url="{% url 'api_optimize' %}">
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:14px;" class="text-muted tabular">
+        <span>₹0</span>
+        <span>50/30/20 rule: ₹{{ preview.baseline_50_30_20_savings|floatformat:0|intcomma }}</span>
+        <span>Max feasible: ₹{{ preview.achievable_max_savings|floatformat:0|intcomma }}</span>
+      </div>
+      <input type="hidden" name="savings_target" id="savingsHidden" value="{{ preview.effective_savings|floatformat:0 }}">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button type="submit" class="btn">Save this monthly plan</button>
+        <span id="feasibilityBadge" class="badge {% if preview.feasible %}badge-good{% else %}badge-warn{% endif %}">
+          {% if preview.feasible %}Feasible without cutting essentials{% else %}Exceeds minimum floors{% endif %}
+        </span>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Plan snapshot</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div>
+        <div class="kpi-label">Income</div>
+        <div class="mini-stat-val tabular">₹{{ preview.monthly_income|floatformat:0|intcomma }}</div>
+      </div>
+      <div>
+        <div class="kpi-label">Fixed bills locked</div>
+        <div class="mini-stat-val tabular">₹{{ preview.fixed_total|floatformat:0|intcomma }}</div>
+      </div>
+      <div>
+        <div class="kpi-label">Flexible pool</div>
+        <div class="mini-stat-val tabular" id="poolValue">₹{{ preview.discretionary_pool|floatformat:0|intcomma }}</div>
+      </div>
+      <div>
+        <div class="kpi-label">Est. daily allowance</div>
+        <div class="mini-stat-val tabular" id="dailyEstValue">—</div>
+      </div>
+    </div>
+
+    {% if goals %}
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+        <h3 style="margin-bottom:8px;">Goal ETA impact</h3>
+        <div id="goalsEtaList" style="display:flex;flex-direction:column;gap:6px;font-size:13px;">
+          {% for g in goals %}
+            <div style="display:flex;justify-content:space-between;" data-goal-id="{{ g.id }}">
+              <span>{{ g.title }}</span>
+              <strong class="tabular goal-eta-val">{% if g.eta_months == 0 %}Done{% elif g.eta_months %}~{{ g.eta_months }} mo{% else %}—{% endif %}</strong>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Optimized category caps vs. current pace & 50/30/20 baseline</h2>
+  {% if preview.allocations %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Type</th>
+            <th style="text-align:right;">Current pace</th>
+            <th style="text-align:right;">50/30/20 baseline</th>
+            <th style="text-align:right;">Optimized plan</th>
+            <th style="text-align:right;">Change</th>
+            <th>Guidance</th>
+          </tr>
+        </thead>
+        <tbody id="allocationBody">
+          {% for a in preview.allocations %}
+            <tr>
+              <td><strong>{{ a.name }}</strong></td>
+              <td>
+                {% if a.is_essential %}<span class="badge badge-accent">Essential</span>{% else %}<span class="badge">Flexible</span>{% endif %}
+              </td>
+              <td class="tabular text-muted" style="text-align:right;">₹{{ a.reference_amount|floatformat:0|intcomma }}</td>
+              <td class="tabular text-muted" style="text-align:right;">₹{{ a.baseline_amount|floatformat:0|intcomma }}</td>
+              <td class="tabular" style="text-align:right;font-weight:700;">₹{{ a.planned_amount|floatformat:0|intcomma }}</td>
+              <td class="tabular" style="text-align:right;">
+                {% if a.change_amount < 0 %}
+                  <span class="text-danger">₹{{ a.change_amount|floatformat:0|intcomma }} ({{ a.change_pct }}%)</span>
+                {% elif a.change_amount > 0 %}
+                  <span class="text-good">+₹{{ a.change_amount|floatformat:0|intcomma }}</span>
+                {% else %}
+                  <span class="text-muted">₹0</span>
+                {% endif %}
+              </td>
+              <td class="text-muted" style="font-size:12.5px;">{{ a.rationale }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      Add category estimates in <a href="{% url 'onboarding' %}">Setup & Bills</a> or <a href="{% url 'import_data' %}">import UPI data</a> to run the optimizer.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.CSRF_TOKEN = "{{ csrf_token }}";</script>
+{% load static %}
+<script src="{% static 'js/planner.js' %}" defer></script>
+{% endblock %}

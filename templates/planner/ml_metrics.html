@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}ML Metrics · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>ML categorizer benchmarks</h1>
+    <p class="page-subtitle">Recorded offline evaluation comparing naive keyword rules against the word + character n-gram TF-IDF Logistic Regression model.</p>
+  </div>
+</div>
+
+{% if metrics %}
+  <div class="grid-4">
+    <div class="card">
+      <div class="kpi-label">Validation macro F1 (ML)</div>
+      <div class="kpi-value tabular text-good">{{ metrics.validation_split.ml_macro_f1|floatformat:3 }}</div>
+      <div class="kpi-note">Rule baseline: {{ metrics.validation_split.baseline_macro_f1|floatformat:3 }}</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Validation accuracy (ML)</div>
+      <div class="kpi-value tabular">{{ metrics.validation_split.ml_accuracy|floatformat:3 }}</div>
+      <div class="kpi-note">Rule baseline: {{ metrics.validation_split.baseline_accuracy|floatformat:3 }}</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Unseen merchants F1 (ML)</div>
+      <div class="kpi-value tabular text-good">{{ metrics.unseen_merchant_split.ml_macro_f1|floatformat:3 }}</div>
+      <div class="kpi-note">Rule baseline: {{ metrics.unseen_merchant_split.baseline_macro_f1|floatformat:3 }}</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Dataset size</div>
+      <div class="kpi-value tabular">{{ metrics.dataset_size }}</div>
+      <div class="kpi-note">{{ metrics.categories }} categories · synthetic noisy UPI narrations</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Per-class F1 score (validation split)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th style="text-align:right;">F1</th>
+              <th style="width:45%;">Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for label, score in metrics.per_class_f1.items %}
+              <tr>
+                <td><strong>{{ label }}</strong></td>
+                <td class="tabular" style="text-align:right;">{{ score|floatformat:3 }}</td>
+                <td>
+                  <div class="progress">
+                    <div class="progress-bar" style="width:{% widthratio score 1 100 %}%;"></div>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Top unseen-merchant confusions</h2>
+      {% if metrics.top_unseen_confusions %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>True label</th>
+                <th>Predicted</th>
+                <th style="text-align:right;">Count</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in metrics.top_unseen_confusions %}
+                <tr>
+                  <td>{{ c.true }}</td>
+                  <td><span class="badge badge-warn">{{ c.predicted }}</span></td>
+                  <td class="tabular" style="text-align:right;">{{ c.count }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted" style="margin:0;">No confusions recorded on this run.</p>
+      {% endif %}
+      <p class="text-muted" style="font-size:12.5px;margin-top:16px;">
+        Re-run locally with <code>python -m ml.evaluate</code> to regenerate metrics and retrain the model artifact. Note: metrics come from synthetic noisy Indian UPI narrations holding out ~25% of merchant templates to test generalization beyond exact keyword memorization.
+      </p>
+    </div>
+  </div>
+{% else %}
+  <div class="card empty-state">
+    No evaluation report found yet. Run <code>python -m ml.evaluate</code> to generate <code>ml/artifacts/eval_metrics.json</code>.
+  </div>
+{% endif %}
+{% endblock %}

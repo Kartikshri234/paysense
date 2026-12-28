@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Overview · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ month_name }} overview</h1>
+    <p class="page-subtitle">{{ today|date:"l, d M Y" }} · Dynamic daily budget & spend projection</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-secondary" href="{% url 'import_data' %}">Import SMS / PDF</a>
+    <a class="btn" href="{% url 'add_transaction' %}">Add expense</a>
+  </div>
+</div>
+
+<section class="card hero-card status-{{ sts.status }}">
+  <div>
+    <div class="hero-label">Safe to spend today</div>
+    <div class="hero-amount tabular {% if sts.remaining_today < 0 %}text-danger{% elif sts.status == 'ahead' %}text-good{% endif %}">
+      ₹{{ sts.remaining_today|floatformat:0|intcomma }}
+    </div>
+    <p class="hero-meta">{{ sts.explanation }}</p>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap;">
+      <a class="btn btn-secondary btn-sm" href="{% url 'monthly_plan' %}">Adjust monthly plan</a>
+      {% if sts.suggested_vault_lock > 0 %}
+        <button id="lockVaultBtn" class="btn btn-sm" data-amount="{{ sts.suggested_vault_lock }}" data-url="{% url 'api_vault_lock' %}">
+          Lock ₹{{ sts.suggested_vault_lock|floatformat:0|intcomma }} to vault
+        </button>
+      {% endif %}
+      <span id="vaultMsg" class="text-muted" style="font-size:12.5px;"></span>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div>
+      <div class="mini-stat-label">Today's allowance</div>
+      <div class="mini-stat-val tabular">₹{{ sts.today_allowance|floatformat:0|intcomma }}</div>
+    </div>
+    <div>
+      <div class="mini-stat-label">Spent today</div>
+      <div class="mini-stat-val tabular">₹{{ sts.spent_today|floatformat:0|intcomma }}</div>
+    </div>
+    <div>
+      <div class="mini-stat-label">Variable pool left</div>
+      <div class="mini-stat-val tabular">₹{{ sts.remaining_pool_start_of_day|floatformat:0|intcomma }}</div>
+    </div>
+    <div>
+      <div class="mini-stat-label">Days left in month</div>
+      <div class="mini-stat-val tabular">{{ sts.remaining_days }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="grid-4">
+  <div class="card">
+    <div class="kpi-label">Monthly income</div>
+    <div class="kpi-value tabular">₹{{ sts.monthly_income|floatformat:0|intcomma }}</div>
+    <div class="kpi-note">Fixed bills locked: ₹{{ sts.fixed_total|floatformat:0|intcomma }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Target savings</div>
+    <div class="kpi-value tabular text-good">₹{{ sts.savings_target|floatformat:0|intcomma }}</div>
+    <div class="kpi-note">Vault balance: ₹{{ vault_balance|floatformat:0|intcomma }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Projected EOM spend</div>
+    <div class="kpi-value tabular">₹{{ forecast.projected_p50|floatformat:0|intcomma }}</div>
+    <div class="kpi-note">P10–P90: ₹{{ forecast.projected_p10|floatformat:0|intcomma }} – ₹{{ forecast.projected_p90|floatformat:0|intcomma }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Small UPI leakage (≤ ₹100)</div>
+    <div class="kpi-value tabular {% if leakage.share_pct > 20 %}text-warn{% endif %}">₹{{ leakage.total|floatformat:0|intcomma }}</div>
+    <div class="kpi-note">{{ leakage.count }} txns · {{ leakage.share_pct }}% of variable spend</div>
+  </div>
+</section>
+
+<section class="grid-main-side">
+  <div class="card">
+    <h2>Cumulative variable spend & forecast (P10–P90)</h2>
+    <div class="chart-box">
+      <canvas id="forecastChart"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Spend by category</h2>
+    <div class="chart-box">
+      <canvas id="categoryChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<section class="grid-main-side">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h2 style="margin:0;">Recent transactions</h2>
+      <a href="{% url 'transactions' %}" style="font-size:13px;">View all</a>
+    </div>
+    {% if recent_txs %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Merchant</th>
+              <th>Category</th>
+              <th style="text-align:right;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tx in recent_txs %}
+              <tr>
+                <td class="text-muted tabular">{{ tx.tx_datetime|date:"d M" }}</td>
+                <td>
+                  <div style="font-weight:500;">{{ tx.merchant_clean }}</div>
+                  {% if tx.is_anomaly %}<span class="badge badge-danger">Unusual</span>{% endif %}
+                  {% if tx.is_self_transfer %}<span class="badge">Self transfer</span>{% endif %}
+                  {% if tx.is_refund %}<span class="badge badge-good">Refund</span>{% endif %}
+                </td>
+                <td><span class="badge">{{ tx.category.name|default:"Other" }}</span></td>
+                <td class="tabular" style="text-align:right;font-weight:600;">
+                  {% if tx.direction == 'credit' %}
+                    <span class="text-good">+₹{{ tx.amount|floatformat:0|intcomma }}</span>
+                  {% else %}
+                    -₹{{ tx.amount|floatformat:0|intcomma }}
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        No transactions yet. <a href="{% url 'import_data' %}">Import PhonePe / bank SMS or CSV</a> to populate your charts.
+      </div>
+    {% endif %}
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="card">
+      <h2>Unusual spend alerts</h2>
+      {% if anomalies %}
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          {% for a in anomalies %}
+            <div style="padding:10px;border:1px solid #fecaca;background:#fef2f2;border-radius:8px;">
+              <div style="font-weight:600;">{{ a.merchant_clean }} · ₹{{ a.amount|floatformat:0|intcomma }}</div>
+              <div style="font-size:12.5px;color:#991b1b;">{{ a.anomaly_reason }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted" style="margin:0;font-size:13px;">No unusual spikes flagged right now.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 style="margin:0;">Goals progress</h2>
+        <a href="{% url 'goals' %}" style="font-size:13px;">Manage</a>
+      </div>
+      {% if goals %}
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          {% for g in goals %}
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+                <strong>{{ g.title }}</strong>
+                <span class="tabular text-muted">{{ g.progress_pct }}% · {% if g.eta_months == 0 %}Done{% elif g.eta_months %}~{{ g.eta_months }} mo{% else %}Set savings{% endif %}</span>
+              </div>
+              <div class="progress"><div class="progress-bar" style="width:{{ g.progress_pct }}%;"></div></div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted" style="margin:0;font-size:13px;">No savings goals yet. <a href="{% url 'goals' %}">Add a goal</a> to track ETA.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.PAYSENSE_FORECAST = {{ forecast_json|safe }};
+  window.PAYSENSE_BREAKDOWN = {{ breakdown_json|safe }};
+  window.CSRF_TOKEN = "{{ csrf_token }}";
+</script>
+{% load static %}
+<script src="{% static 'js/dashboard.js' %}" defer></script>
+{% endblock %}

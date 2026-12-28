@@ -1,0 +1,54 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PaySense{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+{% if user.is_authenticated %}
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'dashboard' %}">
+        <span class="brand-mark">₹</span>
+        <span>PaySense</span>
+      </a>
+      <nav class="nav">
+        <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Overview</a>
+        <a href="{% url 'monthly_plan' %}" class="{% if request.resolver_match.url_name == 'monthly_plan' %}active{% endif %}">Monthly Plan</a>
+        <a href="{% url 'transactions' %}" class="{% if request.resolver_match.url_name == 'transactions' or request.resolver_match.url_name == 'add_transaction' %}active{% endif %}">Transactions</a>
+        <a href="{% url 'import_data' %}" class="{% if request.resolver_match.url_name == 'import_data' %}active{% endif %}">Import SMS / PDF</a>
+        <a href="{% url 'reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}">Reports</a>
+        <a href="{% url 'goals' %}" class="{% if request.resolver_match.url_name == 'goals' %}active{% endif %}">Savings Goals</a>
+        <a href="{% url 'onboarding' %}" class="{% if request.resolver_match.url_name == 'onboarding' %}active{% endif %}">Setup & Bills</a>
+        <a href="{% url 'ml_metrics' %}" class="{% if request.resolver_match.url_name == 'ml_metrics' %}active{% endif %}">ML Metrics</a>
+      </nav>
+      <div class="sidebar-footer">
+        <div style="margin-bottom:8px;">Signed in as <strong>{{ user.username }}</strong></div>
+        <a href="{% url 'logout' %}">Log out</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      {% if messages %}
+        <div class="messages">
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+{% else %}
+  <div class="auth-shell">
+    {% block auth_content %}{% endblock %}
+  </div>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

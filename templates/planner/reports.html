@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Reports · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Reports & reality check</h1>
+    <p class="page-subtitle">{{ month_name }} {{ year }} · Planned vs actual, perceived vs real habits, micro-spend leakage, and yearly savings.</p>
+  </div>
+  <form method="get" class="inline-form">
+    <select name="month" style="width:140px;">
+      {% for num, label in month_choices %}
+        <option value="{{ num }}" {% if num == month %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <input type="number" name="year" value="{{ year }}" style="width:90px;">
+    <button type="submit" class="btn btn-secondary">Apply</button>
+  </form>
+</div>
+
+<div class="grid-4">
+  <div class="card">
+    <div class="kpi-label">{{ year }} income</div>
+    <div class="kpi-value tabular">₹{{ yearly.total_income|floatformat:0|intcomma }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">{{ year }} expenses</div>
+    <div class="kpi-value tabular">₹{{ yearly.total_expenses|floatformat:0|intcomma }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">{{ year }} savings</div>
+    <div class="kpi-value tabular {% if yearly.total_savings >= 0 %}text-good{% else %}text-danger{% endif %}">₹{{ yearly.total_savings|floatformat:0|intcomma }}</div>
+    <div class="kpi-note">Savings rate: {{ yearly.savings_rate }}%</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Micro-spend annualized</div>
+    <div class="kpi-value tabular text-warn">₹{{ leakage.annualized|floatformat:0|intcomma }}</div>
+    <div class="kpi-note">From ≤ ₹{{ leakage.threshold|floatformat:0 }} UPI txns</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>{{ year }} income vs. expenses & savings</h2>
+    <div class="chart-box">
+      <canvas id="yearlyChart"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <h2>{{ month_name }} planned vs. actual</h2>
+    <div class="chart-box">
+      <canvas id="pvaChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Reality check: estimated vs. actual average</h2>
+    {% if reality_check %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th style="text-align:right;">You guessed</th>
+              <th style="text-align:right;">Actual avg</th>
+              <th style="text-align:right;">Gap</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in reality_check %}
+              <tr>
+                <td><strong>{{ r.name }}</strong></td>
+                <td class="tabular text-muted" style="text-align:right;">₹{{ r.estimated|floatformat:0|intcomma }}</td>
+                <td class="tabular" style="text-align:right;">₹{{ r.actual|floatformat:0|intcomma }}</td>
+                <td class="tabular" style="text-align:right;">
+                  {% if r.status == 'underestimated' %}
+                    <span class="badge badge-danger">+₹{{ r.gap|floatformat:0|intcomma }}</span>
+                  {% elif r.status == 'overestimated' %}
+                    <span class="badge badge-good">₹{{ r.gap|floatformat:0|intcomma }}</span>
+                  {% else %}
+                    <span class="badge">On point</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">Add onboarding guesses and import transactions to unlock the reality check.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Micro-spend leakage (≤ ₹{{ leakage.threshold|floatformat:0 }})</h2>
+    <p class="text-muted" style="margin:0 0 12px;font-size:13px;">
+      <strong>{{ leakage.count }}</strong> small payments added up to <strong>₹{{ leakage.total|floatformat:0|intcomma }}</strong> ({{ leakage.share_pct }}% of variable spend this month).
+    </p>
+    {% if leakage.top_merchants %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Merchant</th>
+              <th style="text-align:right;">Payments</th>
+              <th style="text-align:right;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in leakage.top_merchants %}
+              <tr>
+                <td>{{ m.merchant }}</td>
+                <td class="tabular text-muted" style="text-align:right;">{{ m.count }}</td>
+                <td class="tabular" style="text-align:right;font-weight:600;">₹{{ m.total|floatformat:0|intcomma }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted" style="margin:0;">No small UPI leakage detected for this month.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Detected recurring UPI autopay & subscriptions</h2>
+  <p class="text-muted" style="margin:0 0 12px;font-size:13px;">
+    Estimated monthly recurring commitment from interval clustering: <strong>₹{{ recurring_total|floatformat:0|intcomma }}/mo</strong>
+  </p>
+  {% if recurring %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Merchant</th>
+            <th>Cadence</th>
+            <th style="text-align:right;">Typical</th>
+            <th style="text-align:right;">Monthly equiv.</th>
+            <th>Last paid</th>
+            <th>Next expected</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in recurring %}
+            <tr>
+              <td><strong>{{ r.merchant_clean }}</strong></td>
+              <td><span class="badge badge-accent">{{ r.cadence }}</span></td>
+              <td class="tabular" style="text-align:right;">₹{{ r.typical_amount|floatformat:0|intcomma }}</td>
+              <td class="tabular" style="text-align:right;font-weight:600;">₹{{ r.monthly_cost|floatformat:0|intcomma }}</td>
+              <td class="tabular text-muted">{{ r.last_paid|date:"d M Y" }}</td>
+              <td class="tabular">{{ r.next_expected|date:"d M Y" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted" style="margin:0;">Need at least 2 regular payments to a merchant to detect a recurring pattern.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.PAYSENSE_YEARLY = {{ yearly_json|safe }};
+  window.PAYSENSE_PVA = {{ pva_json|safe }};
+</script>
+{% load static %}
+<script src="{% static 'js/reports.js' %}" defer></script>
+{% endblock %}

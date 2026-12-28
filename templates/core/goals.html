@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Savings Goals · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Savings goals</h1>
+    <p class="page-subtitle">ETA updates automatically based on your ₹{{ monthly_savings_target|floatformat:0|intcomma }}/month savings target. Vault balance: ₹{{ vault_balance|floatformat:0|intcomma }}.</p>
+  </div>
+</div>
+
+<div class="grid-main-side">
+  <div class="card">
+    <h2>Active goals</h2>
+    {% if goals %}
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        {% for g in goals %}
+          <div style="padding:14px;border:1px solid var(--border);border-radius:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px;">
+              <div>
+                <strong style="font-size:15px;">{{ g.title }}</strong>
+                <div class="text-muted tabular" style="font-size:12.5px;">
+                  ₹{{ g.saved_amount|floatformat:0|intcomma }} saved of ₹{{ g.target_amount|floatformat:0|intcomma }}
+                  {% if g.target_date %}· target date {{ g.target_date|date:"d M Y" }}{% endif %}
+                </div>
+              </div>
+              <span class="badge badge-accent">
+                {% if g.eta_months == 0 %}Reached{% elif g.eta_months %}~{{ g.eta_months }} months{% else %}No target{% endif %}
+              </span>
+            </div>
+            <div class="progress" style="margin-bottom:10px;">
+              <div class="progress-bar" style="width:{{ g.progress_pct }}%;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">
+              <form method="post" class="inline-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="contribute">
+                <input type="hidden" name="goal_id" value="{{ g.id }}">
+                <input type="number" step="50" min="1" name="amount" placeholder="Add ₹" style="width:120px;">
+                <button type="submit" class="btn btn-secondary btn-sm">Add deposit</button>
+              </form>
+              <form method="post" class="inline-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="goal_id" value="{{ g.id }}">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">No savings goals yet. Add one on the right (laptop, emergency fund, trip).</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Add a goal</h2>
+    <form method="post" style="display:flex;flex-direction:column;gap:12px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create">
+      <div class="form-field">
+        <label for="title">Goal title</label>
+        <input type="text" id="title" name="title" placeholder="New Laptop" required>
+      </div>
+      <div class="form-field">
+        <label for="target_amount">Target amount (₹)</label>
+        <input type="number" step="100" min="1" id="target_amount" name="target_amount" placeholder="60000" required>
+      </div>
+      <div class="form-field">
+        <label for="saved_amount">Already saved (₹)</label>
+        <input type="number" step="100" min="0" id="saved_amount" name="saved_amount" value="0">
+      </div>
+      <div class="form-field">
+        <label for="target_date">Target date (optional)</label>
+        <input type="date" id="target_date" name="target_date">
+      </div>
+      <button type="submit" class="btn">Create goal</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

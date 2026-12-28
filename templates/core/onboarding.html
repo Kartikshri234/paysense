@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Setup & Bills · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Monthly setup & commitments</h1>
+    <p class="page-subtitle">Tell PaySense your income, non-negotiable bills, and rough spending habits — it compares guesses against real PhonePe data later.</p>
+  </div>
+</div>
+
+<div class="grid-main-side">
+  <form method="post" class="card" style="display:flex;flex-direction:column;gap:18px;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_profile">
+    <div>
+      <h2>1. Income & daily budget rules</h2>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="monthly_income">Monthly income / allowance (₹)</label>
+          <input type="number" step="100" min="0" id="monthly_income" name="monthly_income" value="{{ profile.monthly_income|floatformat:0 }}" required>
+        </div>
+        <div class="form-field">
+          <label for="savings_target">Target monthly savings (₹)</label>
+          <input type="number" step="100" min="0" id="savings_target" name="savings_target" value="{{ profile.savings_target|floatformat:0 }}" required>
+        </div>
+        <div class="form-field">
+          <label for="payday_day">Payday / reset day (1–28)</label>
+          <input type="number" min="1" max="28" id="payday_day" name="payday_day" value="{{ profile.payday_day }}">
+        </div>
+        <div class="form-field">
+          <label for="recovery_days">Overspend recovery window (days)</label>
+          <input type="number" min="1" max="14" id="recovery_days" name="recovery_days" value="{{ profile.recovery_days }}">
+        </div>
+      </div>
+      <div class="form-field" style="margin-top:12px;">
+        <label for="rollover_preference">When you spend less than today's limit</label>
+        <select id="rollover_preference" name="rollover_preference">
+          <option value="rollover" {% if profile.rollover_preference == 'rollover' %}selected{% endif %}>Roll unused amount into upcoming days</option>
+          <option value="vault" {% if profile.rollover_preference == 'vault' %}selected{% endif %}>Suggest locking unused amount into Savings Vault</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <h2>2. Estimated variable spend per month</h2>
+      <p class="text-muted" style="margin:0 0 10px;font-size:12.5px;">
+        Enter your rough guess and optional minimum floor. Fixed bills below are locked separately. Current estimate total: <strong>₹{{ estimated_variable_total|floatformat:0|intcomma }}</strong>.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Type</th>
+              <th>Estimated / mo (₹)</th>
+              <th>Min floor (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in estimate_rows %}
+              <tr>
+                <td><strong>{{ row.category.name }}</strong></td>
+                <td>
+                  {% if row.category.is_essential %}
+                    <span class="badge badge-accent">Essential</span>
+                  {% else %}
+                    <span class="badge">Flexible</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <input type="number" step="50" min="0" name="est_{{ row.category.slug }}" value="{% if row.estimated != '' %}{{ row.estimated|floatformat:0 }}{% endif %}" placeholder="0">
+                </td>
+                <td>
+                  <input type="number" step="50" min="0" name="floor_{{ row.category.slug }}" value="{% if row.floor != '' %}{{ row.floor|floatformat:0 }}{% endif %}" placeholder="auto">
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;">
+      <button type="submit" class="btn">Save setup & build monthly plan</button>
+    </div>
+  </form>
+
+  <div class="card">
+    <h2>3. Fixed commitments (locked first)</h2>
+    <p class="text-muted" style="margin:0 0 12px;font-size:12.5px;">
+      Total locked: <strong class="tabular">₹{{ fixed_total|floatformat:0|intcomma }}/mo</strong>
+    </p>
+    <form method="post" style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_commitment">
+      <div class="form-field">
+        <label for="c_name">Name (Rent, Mess, WiFi, SIP…)</label>
+        <input type="text" id="c_name" name="name" placeholder="Hostel Rent" required>
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="c_amt">Amount (₹)</label>
+          <input type="number" step="10" min="1" id="c_amt" name="amount" required>
+        </div>
+        <div class="form-field">
+          <label for="c_due">Due day</label>
+          <input type="number" min="1" max="28" id="c_due" name="due_day" value="5">
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="c_type">Type</label>
+        <select id="c_type" name="commitment_type">
+          {% for value, label in commitment_types %}
+            <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-secondary">Add commitment</button>
+    </form>
+
+    {% if commitments %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bill</th>
+              <th>Due</th>
+              <th style="text-align:right;">Amount</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in commitments %}
+              <tr>
+                <td>
+                  <strong>{{ c.name }}</strong>
+                  <div class="text-muted" style="font-size:11.5px;">{{ c.get_commitment_type_display }}</div>
+                </td>
+                <td class="tabular text-muted">Day {{ c.due_day }}</td>
+                <td class="tabular" style="text-align:right;">₹{{ c.amount|floatformat:0|intcomma }}</td>
+                <td style="text-align:right;">
+                  <form method="post" class="inline-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_commitment">
+                    <input type="hidden" name="commitment_id" value="{{ c.id }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted" style="margin:0;font-size:13px;">No fixed bills added yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

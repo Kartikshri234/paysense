@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Import SMS / PDF · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Import PhonePe & bank records</h1>
+    <p class="page-subtitle">PhonePe does not offer a public API for personal accounts, so PaySense ingests exported PDF/CSV statements and copied UPI SMS alerts with automatic UTR deduplication.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Paste bank / UPI SMS alerts</h2>
+    <p class="text-muted" style="font-size:12.5px;margin:0 0 10px;">Paste one or many SMS messages separated by blank lines. Preview parsed fields before saving.</p>
+    <form method="post" id="smsImportForm" style="display:flex;flex-direction:column;gap:10px;">
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="sms">
+      <textarea name="raw_text" id="smsRawText" rows="8" placeholder="Rs 249.00 paid to ZOMATO ONLINE on 18-12-26 via UPI. UTR: 635219847512."></textarea>
+      <div style="display:flex;gap:10px;">
+        <button type="button" id="previewSmsBtn" class="btn btn-secondary" data-url="{% url 'api_sms_preview' %}">Preview parsed</button>
+        <button type="submit" class="btn">Import messages</button>
+      </div>
+    </form>
+    <div id="smsPreviewBox" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>Upload PhonePe / bank statement</h2>
+    <p class="text-muted" style="font-size:12.5px;margin:0 0 12px;">Supports CSV bank exports and text-based PhonePe / bank PDF statements (max 10 MB). Duplicate entries matching existing SMS alerts are skipped automatically.</p>
+    <form method="post" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:14px;">
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="file">
+      <div class="form-field">
+        <label for="statement_file">Select .csv or .pdf file</label>
+        <input type="file" id="statement_file" name="statement_file" accept=".csv,.pdf" required>
+      </div>
+      <button type="submit" class="btn">Upload & process</button>
+    </form>
+
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:12.5px;" class="text-muted">
+      <strong>Privacy note:</strong> VPAs and account suffixes are encrypted at rest with Fernet and masked in the UI. Uploaded files are parsed in memory and never stored in git.
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Recent import history</h2>
+  {% if batches %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Source</th>
+            <th>File</th>
+            <th>Status</th>
+            <th>Imported</th>
+            <th>Duplicates skipped</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in batches %}
+            <tr>
+              <td class="tabular text-muted">{{ b.created_at|date:"d M, H:i" }}</td>
+              <td><span class="badge">{{ b.source_type }}</span></td>
+              <td>{{ b.filename|default:"—" }}</td>
+              <td>
+                {% if b.status == 'completed' %}<span class="badge badge-good">completed</span>
+                {% elif b.status == 'failed' %}<span class="badge badge-danger">failed</span>
+                {% else %}<span class="badge badge-warn">{{ b.status }}</span>{% endif %}
+              </td>
+              <td class="tabular">{{ b.imported_count }} / {{ b.total_rows }}</td>
+              <td class="tabular">{{ b.duplicate_count }}</td>
+              <td class="text-muted">{{ b.error_message|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted" style="margin:0;">No imports yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.CSRF_TOKEN = "{{ csrf_token }}";</script>
+{% load static %}
+<script src="{% static 'js/import.js' %}" defer></script>
+{% endblock %}

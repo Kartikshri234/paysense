@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Sign in · PaySense{% endblock %}
+{% block auth_content %}
+<div class="card auth-card">
+  <div class="brand" style="padding:0;margin-bottom:14px;">
+    <span class="brand-mark">₹</span>
+    <span>PaySense</span>
+  </div>
+  <h2 style="font-size:20px;margin-bottom:4px;">Sign in</h2>
+  <p class="page-subtitle" style="margin-bottom:18px;">Track UPI spends, import PhonePe statements, and plan daily budgets.</p>
+
+  {% if form.errors %}
+    <div class="alert alert-error" style="margin-bottom:14px;">Invalid username or password.</div>
+  {% endif %}
+
+  <form method="post" style="display:flex;flex-direction:column;gap:12px;">
+    {% csrf_token %}
+    <div class="form-field">
+      <label for="id_username">Username</label>
+      {{ form.username }}
+    </div>
+    <div class="form-field">
+      <label for="id_password">Password</label>
+      {{ form.password }}
+    </div>
+    <button type="submit" class="btn" style="margin-top:4px;">Sign in</button>
+  </form>
+  <p class="text-muted" style="margin:16px 0 0;font-size:13px;">
+    New here? <a href="{% url 'register' %}">Create an account</a>
+  </p>
+</div>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Transactions · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Transactions</h1>
+    <p class="page-subtitle">{{ total_count }} matching entries. Changing a category saves your preference for future imports.</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-secondary" href="{% url 'export_csv' %}">Export CSV</a>
+    <a class="btn btn-secondary" href="{% url 'import_data' %}">Import SMS / PDF</a>
+    <a class="btn" href="{% url 'add_transaction' %}">Add expense</a>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" class="filters-bar">
+    <div>
+      <label class="mini-stat-label">Search</label>
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="Merchant or UTR">
+    </div>
+    <div>
+      <label class="mini-stat-label">Month</label>
+      <input type="month" name="month" value="{{ filters.month }}">
+    </div>
+    <div>
+      <label class="mini-stat-label">Category</label>
+      <select name="category">
+        <option value="">All categories</option>
+        {% for c in categories %}
+          <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="mini-stat-label">Direction</label>
+      <select name="direction">
+        <option value="">All</option>
+        <option value="debit" {% if filters.direction == 'debit' %}selected{% endif %}>Debit</option>
+        <option value="credit" {% if filters.direction == 'credit' %}selected{% endif %}>Credit</option>
+      </select>
+    </div>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding-bottom:8px;white-space:nowrap;">
+      <input type="checkbox" name="anomalies" value="1" {% if filters.anomalies %}checked{% endif %}> Anomalies only
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding-bottom:8px;white-space:nowrap;">
+      <input type="checkbox" name="duplicates" value="1" {% if filters.duplicates %}checked{% endif %}> Show duplicates
+    </label>
+    <button type="submit" class="btn btn-secondary">Filter</button>
+  </form>
+
+  {% if transactions %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Merchant & metadata</th>
+            <th>Category (override)</th>
+            <th>Source</th>
+            <th style="text-align:right;">Amount</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in transactions %}
+            <tr {% if tx.is_duplicate %}style="opacity:0.55;"{% endif %}>
+              <td class="tabular text-muted" style="white-space:nowrap;">{{ tx.tx_datetime|date:"d M Y" }}</td>
+              <td>
+                <div style="font-weight:600;">{{ tx.merchant_clean }}</div>
+                <div class="text-muted" style="font-size:11.5px;">
+                  {% if tx.vpa_masked %}{{ tx.vpa_masked }} · {% endif %}
+                  {% if tx.utr %}UTR {{ tx.utr }}{% endif %}
+                </div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">
+                  {% if tx.is_duplicate %}<span class="badge badge-warn">Duplicate skipped</span>{% endif %}
+                  {% if tx.is_self_transfer %}<span class="badge">Self transfer</span>{% endif %}
+                  {% if tx.is_refund %}<span class="badge badge-good">Refund</span>{% endif %}
+                  {% if tx.is_anomaly %}<span class="badge badge-danger" title="{{ tx.anomaly_reason }}">Unusual</span>{% endif %}
+                </div>
+              </td>
+              <td>
+                <form method="post" action="{% url 'update_tx_category' tx.id %}" class="inline-form">
+                  {% csrf_token %}
+                  <select name="category_id" onchange="this.form.submit()" style="min-width:140px;padding:5px 8px;font-size:12.5px;">
+                    {% for c in categories %}
+                      <option value="{{ c.id }}" {% if tx.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                  </select>
+                </form>
+                <div class="text-muted" style="font-size:11px;margin-top:2px;">
+                  via {{ tx.categorized_by }}{% if tx.ml_confidence %} ({{ tx.ml_confidence|floatformat:2 }}){% endif %}
+                </div>
+              </td>
+              <td><span class="badge">{{ tx.source }}</span></td>
+              <td class="tabular" style="text-align:right;font-weight:600;white-space:nowrap;">
+                {% if tx.direction == 'credit' %}
+                  <span class="text-good">+₹{{ tx.amount|floatformat:2|intcomma }}</span>
+                {% else %}
+                  -₹{{ tx.amount|floatformat:2|intcomma }}
+                {% endif %}
+              </td>
+              <td style="text-align:right;">
+                <form method="post" action="{% url 'delete_transaction' tx.id %}" class="inline-form">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No transactions matched your filters.</div>
+  {% endif %}
+</div>
+{% endblock %}
