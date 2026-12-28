@@ -75,7 +75,7 @@ def _valid_debit_qs(user):
 
 
 def get_variable_spend_by_day(user, since_date: date | None = None) -> dict[date, float]:
-    qs = _valid_debit_qs(user).exclude(category__slug__in=NON_VARIABLE_SLUGS)
+    qs = _valid_debit_qs(user).select_related(None).exclude(category__slug__in=NON_VARIABLE_SLUGS)
     if since_date:
         qs = qs.filter(tx_datetime__date__gte=since_date)
     totals: dict[date, float] = defaultdict(float)
