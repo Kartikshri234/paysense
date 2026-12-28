@@ -1,0 +1,13 @@
+from django.urls import path
+from . import api_views, views
+
+urlpatterns = [
+    path("planner/", views.monthly_plan_view, name="monthly_plan"),
+    path("reports/", views.reports_view, name="reports"),
+    path("ml-metrics/", views.ml_metrics_view, name="ml_metrics"),
+    path("api/planner/safe-to-spend/", api_views.safe_to_spend_api, name="api_safe_to_spend"),
+    path("api/planner/optimize/", api_views.optimize_preview_api, name="api_optimize"),
+    path("api/planner/forecast/", api_views.forecast_api, name="api_forecast"),
+    path("api/planner/vault/lock/", api_views.lock_vault_api, name="api_vault_lock"),
+    path("api/ledger/sms-preview/", api_views.sms_preview_api, name="api_sms_preview"),
+]

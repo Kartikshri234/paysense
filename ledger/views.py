@@ -1,0 +1,249 @@
+import base64
+import csv
+from datetime import datetime
+from decimal import Decimal
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from .dedup import build_dedup_hash
+from .models import Category, ImportBatch, Transaction
+from .parsers import clean_merchant_name
+from .services import (
+    ensure_default_categories,
+    process_sms_import,
+    process_statement_bytes,
+    record_user_category_override,
+    refresh_user_anomalies,
+)
+from .tasks import import_sms_task, import_statement_task
+
+
+@login_required
+def transactions_view(request):
+    ensure_default_categories()
+    categories = Category.objects.filter(user__isnull=True)
+    qs = Transaction.objects.filter(user=request.user).select_related("category")
+
+    show_duplicates = request.GET.get("duplicates") == "1"
+    if not show_duplicates:
+        qs = qs.filter(is_duplicate=False)
+
+    cat_slug = (request.GET.get("category") or "").strip()
+    if cat_slug:
+        qs = qs.filter(category__slug=cat_slug)
+
+    direction = (request.GET.get("direction") or "").strip()
+    if direction in {"debit", "credit"}:
+        qs = qs.filter(direction=direction)
+
+    month_filter = (request.GET.get("month") or "").strip()
+    if month_filter and len(month_filter) == 7 and "-" in month_filter:
+        try:
+            y, m = month_filter.split("-")
+            qs = qs.filter(tx_datetime__year=int(y), tx_datetime__month=int(m))
+        except ValueError:
+            pass
+
+    if request.GET.get("anomalies") == "1":
+        qs = qs.filter(is_anomaly=True)
+
+    q = (request.GET.get("q") or "").strip()
+    if q:
+        qs = qs.filter(
+            Q(merchant_clean__icontains=q) | Q(merchant_raw__icontains=q) | Q(utr__icontains=q)
+        )
+
+    return render(
+        request,
+        "ledger/transactions.html",
+        {
+            "transactions": qs[:200],
+            "total_count": qs.count(),
+            "categories": categories,
+            "filters": {
+                "category": cat_slug,
+                "direction": direction,
+                "month": month_filter,
+                "q": q,
+                "anomalies": request.GET.get("anomalies") == "1",
+                "duplicates": show_duplicates,
+            },
+        },
+    )
+
+
+@login_required
+def add_transaction_view(request):
+    ensure_default_categories()
+    categories = Category.objects.filter(user__isnull=True)
+
+    if request.method == "POST":
+        merchant = (request.POST.get("merchant") or "").strip()
+        direction = "credit" if request.POST.get("direction") == "credit" else "debit"
+        raw_amount = request.POST.get("amount", "")
+        raw_date = request.POST.get("tx_date", "")
+        cat_id = request.POST.get("category_id")
+        notes = (request.POST.get("notes") or "").strip()
+
+        try:
+            amount = Decimal(raw_amount)
+            if amount <= 0:
+                raise ValueError
+        except Exception:
+            messages.error(request, "Enter a valid positive amount.")
+            return redirect("add_transaction")
+
+        try:
+            dt = datetime.strptime(raw_date, "%Y-%m-%d")
+            now_t = timezone.localtime()
+            dt = dt.replace(hour=now_t.hour, minute=now_t.minute)
+            tx_dt = timezone.make_aware(dt, timezone.get_current_timezone())
+        except ValueError:
+            tx_dt = timezone.now()
+
+        category = Category.objects.filter(id=cat_id).first() if cat_id else None
+        merchant_clean = clean_merchant_name(merchant or "Manual Entry")
+        dedup_hash = build_dedup_hash(direction, amount, tx_dt, merchant_clean, "")
+
+        Transaction.objects.create(
+            user=request.user,
+            category=category,
+            direction=direction,
+            amount=amount,
+            tx_datetime=tx_dt,
+            merchant_raw=merchant or merchant_clean,
+            merchant_clean=merchant_clean,
+            source="manual",
+            dedup_hash=dedup_hash,
+            categorized_by="manual",
+            ml_confidence=1.0,
+            notes=notes,
+        )
+        refresh_user_anomalies(request.user)
+        messages.success(request, f"Added {direction} of ₹{amount:,.2f} ({merchant_clean}).")
+        return redirect("transactions")
+
+    return render(
+        request,
+        "ledger/transaction_form.html",
+        {"categories": categories, "today_iso": timezone.localdate().isoformat()},
+    )
+
+
+@login_required
+def update_tx_category_view(request, tx_id: int):
+    if request.method == "POST":
+        tx = get_object_or_404(Transaction, id=tx_id, user=request.user)
+        cat = get_object_or_404(Category, id=request.POST.get("category_id"))
+        tx.category = cat
+        tx.categorized_by = "override"
+        tx.ml_confidence = 1.0
+        tx.save(update_fields=["category", "categorized_by", "ml_confidence", "updated_at"])
+        record_user_category_override(request.user, tx.merchant_clean, cat)
+        refresh_user_anomalies(request.user)
+        messages.success(request, f"Updated '{tx.merchant_clean}' to {cat.name} and saved preference.")
+    return redirect(request.META.get("HTTP_REFERER") or "transactions")
+
+
+@login_required
+def delete_transaction_view(request, tx_id: int):
+    if request.method == "POST":
+        Transaction.objects.filter(id=tx_id, user=request.user).delete()
+        refresh_user_anomalies(request.user)
+        messages.info(request, "Transaction deleted.")
+    return redirect(request.META.get("HTTP_REFERER") or "transactions")
+
+
+@login_required
+def import_view(request):
+    if request.method == "POST":
+        mode = request.POST.get("mode", "sms")
+        if mode == "sms":
+            raw_text = (request.POST.get("raw_text") or "").strip()
+            if not raw_text:
+                messages.error(request, "Paste at least one bank or UPI message first.")
+                return redirect("import_data")
+            batch = ImportBatch.objects.create(user=request.user, source_type="sms", status="pending")
+            if settings.CELERY_TASK_ALWAYS_EAGER:
+                batch = process_sms_import(request.user, raw_text, batch=batch)
+            else:
+                import_sms_task.delay(request.user.id, batch.id, raw_text)
+        elif mode == "file":
+            uploaded = request.FILES.get("statement_file")
+            if not uploaded:
+                messages.error(request, "Choose a CSV or PDF statement file.")
+                return redirect("import_data")
+            if uploaded.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
+                messages.error(request, f"File exceeds {settings.MAX_UPLOAD_MB} MB limit.")
+                return redirect("import_data")
+            fname = uploaded.name.lower()
+            if fname.endswith(".pdf"):
+                source_type = "pdf"
+            elif fname.endswith(".csv"):
+                source_type = "csv"
+            else:
+                messages.error(request, "Only .csv and .pdf files are supported.")
+                return redirect("import_data")
+            content = uploaded.read()
+            batch = ImportBatch.objects.create(
+                user=request.user, source_type=source_type, filename=uploaded.name, status="pending"
+            )
+            if settings.CELERY_TASK_ALWAYS_EAGER:
+                batch = process_statement_bytes(
+                    request.user, content, source_type=source_type, filename=uploaded.name, batch=batch
+                )
+            else:
+                encoded = base64.b64encode(content).decode("ascii")
+                import_statement_task.delay(request.user.id, batch.id, encoded, source_type, uploaded.name)
+        else:
+            messages.error(request, "Unknown import mode.")
+            return redirect("import_data")
+
+        if batch.status == "failed":
+            messages.error(request, batch.error_message or "Import failed.")
+        elif batch.status == "pending":
+            messages.info(request, "Statement queued for background processing.")
+        else:
+            messages.success(
+                request,
+                f"Imported {batch.imported_count} new transactions ({batch.duplicate_count} duplicates skipped).",
+            )
+        return redirect("import_data")
+
+    batches = ImportBatch.objects.filter(user=request.user)[:12]
+    return render(request, "ledger/import.html", {"batches": batches})
+
+
+@login_required
+def export_csv_view(request):
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="paysense_transactions.csv"'
+    writer = csv.writer(response)
+    writer.writerow(["Date", "Direction", "Amount", "Merchant", "Category", "UTR", "Source", "Flags"])
+    qs = Transaction.objects.filter(user=request.user, is_duplicate=False).select_related("category")
+    for tx in qs:
+        flags = []
+        if tx.is_self_transfer:
+            flags.append("self_transfer")
+        if tx.is_refund:
+            flags.append("refund")
+        if tx.is_anomaly:
+            flags.append("anomaly")
+        writer.writerow(
+            [
+                timezone.localtime(tx.tx_datetime).strftime("%Y-%m-%d %H:%M"),
+                tx.direction,
+                f"{tx.amount:.2f}",
+                tx.merchant_clean,
+                tx.category.name if tx.category else "Other",
+                tx.utr,
+                tx.source,
+                ",".join(flags),
+            ]
+        )
+    return response
