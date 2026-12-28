@@ -18,7 +18,12 @@ def _mad(values: list[float], med: float) -> float:
     return median([abs(v - med) for v in values])
 
 
-def detect_anomalies(tx_rows: list[dict], contamination: float = 0.06) -> list[AnomalyFlag]:
+def detect_anomalies(
+    tx_rows: list[dict],
+    contamination: float = 0.03,
+    min_flag_amount: float = 600.0,
+    min_abs_delta: float = 450.0,
+) -> list[AnomalyFlag]:
     """
     Detect unusual debit transactions.
     Each row expects: id, amount (float), category_slug, tx_datetime (datetime).
@@ -48,7 +53,8 @@ def detect_anomalies(tx_rows: list[dict], contamination: float = 0.06) -> list[A
             continue
         med, mad = cat_stats[slug]
         amt = float(row["amount"])
-        if med <= 0 or amt <= med * 2.2:
+        # Skip routine small spends (e.g. a normal dinner looking huge vs ₹40 chai median).
+        if med <= 0 or amt < min_flag_amount or (amt - med) < min_abs_delta or amt <= med * 2.2:
             continue
         if mad > 0:
             robust_z = 0.6745 * (amt - med) / mad
@@ -94,7 +100,7 @@ def detect_anomalies(tx_rows: list[dict], contamination: float = 0.06) -> list[A
                 amt = float(row["amount"])
                 slug = row["category_slug"]
                 med = cat_stats[slug][0] if slug in cat_stats else amt
-                if amt >= med * 1.4:
+                if amt >= min_flag_amount and (amt - med) >= min_abs_delta and amt >= med * 2.0:
                     flags_by_id[row["id"]] = AnomalyFlag(
                         tx_id=row["id"],
                         score=round(float(min(max(score, 0.0), 1.0)), 3),
