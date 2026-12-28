@@ -1,0 +1,100 @@
+# PaySense
+
+A personal finance and budgeting app built for Indian UPI spending. Paste bank/PhonePe SMS alerts or upload CSV/PDF statements, automatically deduplicate and categorize cryptic merchant strings, and get a dynamic **Safe-to-Spend daily limit** plus an optimized monthly savings plan.
+
+> Note: PhonePe does not expose a public API for personal transaction history (only merchant payment APIs). PaySense ingests exported PhonePe/bank PDF and CSV statements, copied UPI SMS alerts, and manual entries.
+
+## What it does
+
+- **Statement & SMS ingestion:** Parses PhonePe/bank PDF statements (`pdfplumber`), CSV exports, and multi-line UPI SMS alerts (`Rs.` / `INR` / `₹`, UTR/RRN, VPAs, account suffix, refund hints).
+- **Deduplication & cleanup:** Matches exact UTRs and fuzzy amount/time/merchant windows so importing both an SMS alert and a bank statement doesn't double-count. Flags self-transfers and refunds separately.
+- **Hybrid ML categorizer:** Word + character n-gram TF-IDF Logistic Regression handles truncated narrations like `UPI/6352.../DR/ZOMAT/ICIC`. Low-confidence predictions fall back to keyword rules, and manual category corrections persist as user overrides.
+- **Daily Safe-to-Spend engine:** Locks fixed commitments (rent, hostel, WiFi, SIP, EMIs) and savings target first, applies weekday/weekend spend weights learned from history, spreads overspend recovery across several days instead of dropping tomorrow to ₹0, and lets you lock daily surplus into a savings vault.
+- **Constraint-optimized monthly plan:** Uses `scipy.optimize` (SLSQP) to solve for category caps that hit your savings target while protecting essential categories (groceries, health, bills, travel). Includes a live **What-If savings slider** comparing the optimized plan against a 50/30/20 baseline and updating goal ETAs.
+- **Analytics & alerts:** Reality check (your onboarding guesses vs. trailing actual spend), micro-spend leakage tracker (`≤ ₹100` payments), recurring UPI autopay detection via interval clustering, anomaly flags (per-category robust z-score + Isolation Forest), and P10–P90 cumulative spend forecasts.
+- **Privacy & security:** VPAs and account suffixes are encrypted at rest with Fernet and masked in the UI. `.gitignore` blocks `.env`, local SQLite DBs, and personal PDF/CSV files from ever being committed.
+
+## Tech stack
+
+- **Backend:** Python 3.12+ (tested on Python 3.14), Django, Django REST Framework
+- **Database:** PostgreSQL in Docker Compose (SQLite dev fallback via `USE_SQLITE=1`)
+- **Async jobs:** Celery + Redis (runs synchronously when `REDIS_URL` is empty)
+- **ML & optimization:** scikit-learn, SciPy, NumPy, pandas, pdfplumber
+- **Frontend:** Django templates, HTML5, CSS3, vanilla JavaScript, Chart.js
+- **Testing & ops:** pytest, pytest-django, Docker Compose, GitHub Actions CI
+
+## ML categorizer benchmarks
+
+Measured on 1,500 synthetic noisy Indian UPI narrations across 15 categories (`python -m ml.evaluate`). Roughly 25% of merchant templates are held out to test generalization to brand-new merchants:
+
+| Split | Samples | Rule Baseline (Macro F1) | ML Only (Macro F1) | Hybrid Confidence-Gated (Macro F1) |
+| :--- | ---: | ---: | ---: | ---: |
+| Validation (noisy/truncated) | 282 | 0.712 | **0.978** | 0.947 |
+| Unseen merchants (holdout) | 375 | 0.621 | 0.574 | **0.688** |
+
+Pure ML scores strongly on noisy variants of known merchants but slightly trails keyword rules on completely unseen brand names. Routing low-confidence ML predictions (`< 0.42`) to keyword rules boosts unseen-merchant macro F1 by **+6.7 points** over rules alone and **+11.5 points** over pure ML.
+
+*(These numbers are from a reproducible synthetic benchmark — you can inspect per-class F1 and top confusions in the app at `/ml-metrics/`.)*
+
+## Local setup
+
+```bash
+git clone https://github.com/Kartikshri234/paysense.git
+cd paysense
+
+python -m venv .venv
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+cp .env.example .env
+
+python manage.py migrate
+python -m ml.evaluate
+python scripts/seed_demo.py
+python manage.py runserver
+```
+
+Open `http://127.0.0.1:8000` and sign in with the seeded demo account:
+- Username: `demo`
+- Password: `paysense123`
+
+To test SMS parsing quickly, copy samples from `ml/data/sample_upi_messages.txt` into `/import/`.
+
+## Running with Docker Compose (PostgreSQL + Redis + Celery)
+
+```bash
+cp .env.example .env
+# Set a strong DJANGO_SECRET_KEY and FIELD_ENCRYPTION_KEY in .env
+docker compose up --build
+```
+
+The app runs on `http://127.0.0.1:8000` backed by PostgreSQL 16, Redis 7, and a separate Celery worker container.
+
+## Running tests
+
+```bash
+pytest
+```
+
+## Project layout
+
+```text
+config/     Django settings, Celery app, URL routing
+core/       Auth, onboarding, financial profile, fixed bills, savings goals
+ledger/     Transactions, Fernet security, SMS/CSV/PDF parsers, dedup, import pipeline
+ml/         Synthetic UPI dataset, hybrid categorizer, evaluation, anomaly, recurring, forecast
+planner/    Safe-to-Spend engine, SciPy budget optimizer, analytics, DRF APIs
+templates/  Server-rendered Django templates
+static/     Stylesheet and Chart.js / fetch scripts
+scripts/    Demo data seeder
+tests/      Unit and integration tests
+```
+
+## Roadmap
+
+- Read-only Gmail OAuth sync for bank/UPI debit alert emails
+- Account Aggregator (Setu AA sandbox) connector for consent-based bank feeds
+- Retraining pipeline that folds anonymized user overrides back into the classifier
