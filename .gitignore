@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & secrets
+.env
+*.local.env
+*.key
+*.pem
+
+# Local DB & uploaded statements (never commit personal bank files)
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+*.pdf
+*.csv
+!ml/data/sample_upi_messages.txt
+
+# ML generated model binaries
+ml/artifacts/*.joblib
+
+# Editors & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
