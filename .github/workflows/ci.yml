@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check migrations
+        env:
+          USE_SQLITE: "1"
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run ML benchmark
+        run: python -m ml.evaluate
+
+      - name: Run test suite
+        env:
+          USE_SQLITE: "1"
+        run: pytest
