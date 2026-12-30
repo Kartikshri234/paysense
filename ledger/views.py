@@ -11,8 +11,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .dedup import build_dedup_hash
-from .models import Category, ImportBatch, Transaction
+from .models import Account, Category, ImportBatch, Transaction
 from .parsers import clean_merchant_name
+from .security import encrypt_value, mask_last4, mask_vpa
 from .services import (
     ensure_default_categories,
     process_sms_import,
@@ -247,3 +248,46 @@ def export_csv_view(request):
             ]
         )
     return response
+
+
+@login_required
+def accounts_view(request):
+    if request.method == "POST":
+        action = request.POST.get("action", "create")
+        if action == "delete":
+            Account.objects.filter(id=request.POST.get("account_id"), user=request.user).delete()
+            messages.info(request, "Account removed.")
+            return redirect("accounts")
+
+        label = (request.POST.get("label") or "").strip()
+        account_type = request.POST.get("account_type") or "upi"
+        if account_type not in dict(Account.ACCOUNT_TYPES):
+            account_type = "upi"
+        vpa_raw = (request.POST.get("vpa") or "").strip().lower()
+        last4_raw = (request.POST.get("last4") or "").strip()
+
+        if not label:
+            messages.error(request, "Enter an account label (e.g. HDFC Savings).")
+            return redirect("accounts")
+        if vpa_raw and "@" not in vpa_raw:
+            messages.error(request, "Enter a valid UPI ID (example: name@ybl).")
+            return redirect("accounts")
+
+        Account.objects.create(
+            user=request.user,
+            label=label,
+            account_type=account_type,
+            vpa_encrypted=encrypt_value(vpa_raw),
+            vpa_masked=mask_vpa(vpa_raw),
+            last4_encrypted=encrypt_value(last4_raw),
+            last4_masked=mask_last4(last4_raw),
+        )
+        messages.success(request, f"Saved '{label}'. Sensitive identifiers are encrypted at rest.")
+        return redirect("accounts")
+
+    accounts = Account.objects.filter(user=request.user).order_by("-created_at")
+    return render(
+        request,
+        "ledger/accounts.html",
+        {"accounts": accounts, "account_types": Account.ACCOUNT_TYPES},
+    )

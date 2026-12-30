@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Accounts & UPI IDs · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Accounts & UPI handles</h1>
+    <p class="page-subtitle">Add your own bank accounts or UPI IDs so transfers between them are flagged as self-transfers instead of expenses. Raw values are Fernet-encrypted at rest and masked here.</p>
+  </div>
+</div>
+
+<div class="grid-main-side">
+  <div class="card">
+    <h2>Saved accounts</h2>
+    {% if accounts %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th>Type</th>
+              <th>Masked UPI ID</th>
+              <th>Account suffix</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for acct in accounts %}
+              <tr>
+                <td><strong>{{ acct.label }}</strong></td>
+                <td><span class="badge">{{ acct.get_account_type_display }}</span></td>
+                <td class="tabular text-muted">{{ acct.vpa_masked|default:"—" }}</td>
+                <td class="tabular text-muted">{{ acct.last4_masked|default:"—" }}</td>
+                <td style="text-align:right;">
+                  <form method="post" class="inline-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="account_id" value="{{ acct.id }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No accounts saved yet. Add your primary UPI handle on the right to improve self-transfer detection.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Add account or UPI handle</h2>
+    <form method="post" style="display:flex;flex-direction:column;gap:12px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create">
+      <div class="form-field">
+        <label for="label">Label</label>
+        <input type="text" id="label" name="label" placeholder="HDFC Savings" required>
+      </div>
+      <div class="form-field">
+        <label for="account_type">Type</label>
+        <select id="account_type" name="account_type">
+          {% for value, label in account_types %}
+            <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="vpa">UPI ID (optional)</label>
+        <input type="text" id="vpa" name="vpa" placeholder="yourname@ybl">
+      </div>
+      <div class="form-field">
+        <label for="last4">Account last 4 digits (optional)</label>
+        <input type="text" id="last4" name="last4" maxlength="6" placeholder="4821">
+      </div>
+      <button type="submit" class="btn">Save encrypted account</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

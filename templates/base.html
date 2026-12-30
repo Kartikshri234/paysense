@@ -24,6 +24,7 @@
         <a href="{% url 'import_data' %}" class="{% if request.resolver_match.url_name == 'import_data' %}active{% endif %}">Import SMS / PDF</a>
         <a href="{% url 'reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}">Reports</a>
         <a href="{% url 'goals' %}" class="{% if request.resolver_match.url_name == 'goals' %}active{% endif %}">Savings Goals</a>
+        <a href="{% url 'accounts' %}" class="{% if request.resolver_match.url_name == 'accounts' %}active{% endif %}">Accounts</a>
         <a href="{% url 'onboarding' %}" class="{% if request.resolver_match.url_name == 'onboarding' %}active{% endif %}">Setup & Bills</a>
         <a href="{% url 'ml_metrics' %}" class="{% if request.resolver_match.url_name == 'ml_metrics' %}active{% endif %}">ML Metrics</a>
       </nav>
