@@ -10,6 +10,7 @@ from core.models import SavingsGoal
 from ledger.parsers import parse_sms_batch
 from .analytics import compute_goal_eta_months
 from .models import DailyVaultEntry
+from .query_engine import run_ledger_query
 from .services import (
     build_forecast_for_user,
     build_safe_to_spend_for_user,
@@ -115,3 +116,11 @@ def sms_preview_api(request):
         for p in parsed
     ]
     return Response({"count": len(rows), "transactions": rows})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def ask_ledger_api(request):
+    question = (request.data.get("question") or "").strip()
+    res = run_ledger_query(request.user, question)
+    return Response(asdict(res))

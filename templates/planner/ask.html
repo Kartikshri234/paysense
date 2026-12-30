@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Ask Ledger · PaySense{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Ask your ledger</h1>
+    <p class="page-subtitle">Plain-English questions mapped deterministically to safe, read-only database queries — exact numbers with an auditable filter trace.</p>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+  <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;">
+    <input type="text" name="q" value="{{ question }}" placeholder="e.g. How much did I spend on food on weekends last month?" style="flex:1;min-width:260px;">
+    <button type="submit" class="btn">Ask</button>
+  </form>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+    {% for ex in examples %}
+      <a href="?q={{ ex|urlencode }}" class="badge" style="padding:5px 10px;text-decoration:none;">{{ ex }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+{% if result and result.question %}
+  <div class="card">
+    <div class="hero-label">Answer</div>
+    <div class="hero-amount tabular" style="font-size:32px;margin:4px 0 8px;">{{ result.headline }}</div>
+    <p style="margin:0 0 12px;font-size:14.5px;">{{ result.answer }}</p>
+
+    {% if result.filters %}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+        {% for f in result.filters %}
+          <span class="badge badge-accent">{{ f }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if result.audit_trace %}
+      <div style="background:var(--surface-muted);padding:9px 12px;border-radius:8px;font-family:Consolas,monospace;font-size:12px;margin-bottom:16px;overflow-x:auto;">
+        {{ result.audit_trace }}
+      </div>
+    {% endif %}
+
+    {% if result.rows %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {% for col in result.columns %}
+                <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in result.rows %}
+              <tr>
+                <td>{{ row.a }}</td>
+                <td>{% if row.b %}{{ row.b }}{% endif %}</td>
+                {% if row.c %}<td class="tabular" style="font-weight:600;">{{ row.c }}</td>{% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

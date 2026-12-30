@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from ml.evaluate import METRICS_PATH
 from .models import MonthlyPlan
+from .query_engine import EXAMPLE_QUERIES, run_ledger_query
 from .services import (
     get_goals_with_eta,
     get_leakage_for_user,
@@ -117,3 +118,18 @@ def ml_metrics_view(request):
         except json.JSONDecodeError:
             metrics = None
     return render(request, "planner/ml_metrics.html", {"metrics": metrics})
+
+
+@login_required
+def ask_ledger_view(request):
+    question = (request.GET.get("q") or "").strip()
+    result = run_ledger_query(request.user, question) if question else None
+    return render(
+        request,
+        "planner/ask.html",
+        {
+            "question": question,
+            "result": result,
+            "examples": EXAMPLE_QUERIES,
+        },
+    )

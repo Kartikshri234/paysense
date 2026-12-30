@@ -20,6 +20,7 @@
       <nav class="nav">
         <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Overview</a>
         <a href="{% url 'monthly_plan' %}" class="{% if request.resolver_match.url_name == 'monthly_plan' %}active{% endif %}">Monthly Plan</a>
+        <a href="{% url 'ask_ledger' %}" class="{% if request.resolver_match.url_name == 'ask_ledger' %}active{% endif %}">Ask Ledger</a>
         <a href="{% url 'transactions' %}" class="{% if request.resolver_match.url_name == 'transactions' or request.resolver_match.url_name == 'add_transaction' %}active{% endif %}">Transactions</a>
         <a href="{% url 'import_data' %}" class="{% if request.resolver_match.url_name == 'import_data' %}active{% endif %}">Import SMS / PDF</a>
         <a href="{% url 'reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}">Reports</a>
