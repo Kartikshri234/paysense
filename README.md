@@ -6,10 +6,12 @@ A personal finance and budgeting app built for Indian UPI spending. Paste bank/P
 
 ## What it does
 
-- **Statement & SMS ingestion:** Parses PhonePe/bank PDF statements (`pdfplumber`), CSV exports, and multi-line UPI SMS alerts (`Rs.` / `INR` / `₹`, UTR/RRN, VPAs, account suffix, refund hints).
+- **Statement, SMS & email ingestion:** Parses PhonePe/bank PDF statements (`pdfplumber`), CSV exports, multi-line UPI SMS alerts, and forwarded `.eml` bank alert emails (`Rs.` / `INR` / `₹`, UTR/RRN, VPAs, account suffix, refund hints). Includes a one-click sample CSV download on `/import/`.
+- **Accounts & encrypted UPI handles:** Manage personal bank accounts and UPI IDs on `/accounts/` (Fernet-encrypted at rest, masked on display) to improve self-transfer detection.
 - **Deduplication & cleanup:** Matches exact UTRs and fuzzy amount/time/merchant windows so importing both an SMS alert and a bank statement doesn't double-count. Flags self-transfers and refunds separately.
-- **Hybrid ML categorizer:** Word + character n-gram TF-IDF Logistic Regression handles truncated narrations like `UPI/6352.../DR/ZOMAT/ICIC`. Low-confidence predictions fall back to keyword rules, and manual category corrections persist as user overrides.
-- **Daily Safe-to-Spend engine:** Locks fixed commitments (rent, hostel, WiFi, SIP, EMIs) and savings target first, applies weekday/weekend spend weights learned from history, spreads overspend recovery across several days instead of dropping tomorrow to ₹0, and lets you lock daily surplus into a savings vault.
+- **Hybrid ML categorizer & model registry:** Word + character n-gram TF-IDF Logistic Regression handles truncated narrations like `UPI/6352.../DR/ZOMAT/ICIC`. Low-confidence predictions fall back to keyword rules, manual category corrections persist as user overrides, and `manage.py retrain_categorizer` (or `/ml-metrics/`) retrains with a regression guard logged to `ModelRun`.
+- **Daily Safe-to-Spend engine & calendar strip:** Locks fixed commitments (rent, hostel, WiFi, SIP, EMIs) and savings target first, applies weekday/weekend spend weights learned from history, spreads overspend recovery across several days instead of dropping tomorrow to ₹0, shows a day-by-day allowance strip across the month, includes a quick-log expense bar + live *"What if I spend ₹X today?"* recovery calculator, and lets you lock daily surplus into a savings vault.
+- **Ask your ledger (`/ask/`):** Deterministic natural-language Q&A (*"How much did I spend on food on weekends last month?"*, *"Top 5 merchants this year"*, *"Small payments under 100"*) mapped to safe read-only Django ORM queries with an auditable filter trace — zero hallucinated math.
 - **Constraint-optimized monthly plan:** Uses `scipy.optimize` (SLSQP) to solve for category caps that hit your savings target while protecting essential categories (groceries, health, bills, travel). Includes a live **What-If savings slider** comparing the optimized plan against a 50/30/20 baseline and updating goal ETAs.
 - **Analytics & alerts:** Reality check (your onboarding guesses vs. trailing actual spend), micro-spend leakage tracker (`≤ ₹100` payments), recurring UPI autopay detection via interval clustering, anomaly flags (per-category robust z-score + Isolation Forest), and P10–P90 cumulative spend forecasts.
 - **Privacy & security:** VPAs and account suffixes are encrypted at rest with Fernet and masked in the UI. `.gitignore` blocks `.env`, local SQLite DBs, and personal PDF/CSV files from ever being committed.
@@ -91,4 +93,3 @@ tests/      Unit and integration tests
 
 - Read-only Gmail OAuth sync for bank/UPI debit alert emails
 - Account Aggregator (Setu AA sandbox) connector for consent-based bank feeds
-- Retraining pipeline that folds anonymized user overrides back into the classifier
