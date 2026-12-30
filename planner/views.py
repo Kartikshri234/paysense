@@ -6,8 +6,9 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from ml.evaluate import METRICS_PATH
-from .models import MonthlyPlan
+from .models import ModelRun, MonthlyPlan
 from .query_engine import EXAMPLE_QUERIES, run_ledger_query
+from .retrain import run_retrain_with_guard
 from .services import (
     get_goals_with_eta,
     get_leakage_for_user,
@@ -111,13 +112,22 @@ def reports_view(request):
 
 @login_required
 def ml_metrics_view(request):
+    if request.method == "POST":
+        run = run_retrain_with_guard()
+        if run.promoted:
+            messages.success(request, f"Model {run.version} promoted — {run.notes}")
+        else:
+            messages.warning(request, f"Model {run.version} kept out of production — {run.notes}")
+        return redirect("ml_metrics")
+
     metrics = None
     if METRICS_PATH.exists():
         try:
             metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             metrics = None
-    return render(request, "planner/ml_metrics.html", {"metrics": metrics})
+    runs = ModelRun.objects.all()[:10]
+    return render(request, "planner/ml_metrics.html", {"metrics": metrics, "runs": runs})
 
 
 @login_required

@@ -110,3 +110,23 @@ class DailyVaultEntry(models.Model):
 
     def __str__(self) -> str:
         return f"{self.date} {self.entry_type} ₹{self.amount}"
+
+
+class ModelRun(models.Model):
+    """Tracks categorizer retrain runs and regression-guard promotion decisions."""
+
+    version = models.CharField(max_length=40)
+    dataset_size = models.PositiveIntegerField(default=0)
+    override_count = models.PositiveIntegerField(default=0)
+    val_hybrid_f1 = models.FloatField(default=0.0)
+    unseen_hybrid_f1 = models.FloatField(default=0.0)
+    promoted = models.BooleanField(default=False)
+    notes = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        state = "promoted" if self.promoted else "blocked"
+        return f"{self.version} ({state}, val={self.val_hybrid_f1:.3f})"

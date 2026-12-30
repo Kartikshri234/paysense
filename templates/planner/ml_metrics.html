@@ -6,6 +6,10 @@
     <h1>ML categorizer benchmarks</h1>
     <p class="page-subtitle">Recorded offline evaluation comparing naive keyword rules against the word + character n-gram TF-IDF Logistic Regression model.</p>
   </div>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn">Retrain with overrides</button>
+  </form>
 </div>
 
 {% if metrics %}
@@ -97,4 +101,46 @@
     No evaluation report found yet. Run <code>python -m ml.evaluate</code> to generate <code>ml/artifacts/eval_metrics.json</code>.
   </div>
 {% endif %}
+
+<div class="card" style="margin-top:18px;">
+  <h2>Model run registry & regression guard</h2>
+  {% if runs %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Version</th>
+            <th>Time</th>
+            <th>Overrides</th>
+            <th style="text-align:right;">Val F1</th>
+            <th style="text-align:right;">Unseen F1</th>
+            <th>Status</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in runs %}
+            <tr>
+              <td><strong>{{ r.version }}</strong></td>
+              <td class="tabular text-muted">{{ r.created_at|date:"d M, H:i" }}</td>
+              <td class="tabular">{{ r.override_count }}</td>
+              <td class="tabular" style="text-align:right;">{{ r.val_hybrid_f1|floatformat:3 }}</td>
+              <td class="tabular" style="text-align:right;">{{ r.unseen_hybrid_f1|floatformat:3 }}</td>
+              <td>
+                {% if r.promoted %}
+                  <span class="badge badge-good">Promoted</span>
+                {% else %}
+                  <span class="badge badge-warn">Blocked</span>
+                {% endif %}
+              </td>
+              <td class="text-muted" style="font-size:12.5px;">{{ r.notes }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted" style="margin:0;">No retrain runs logged yet. Click <strong>Retrain with overrides</strong> above or run <code>python manage.py retrain_categorizer</code>.</p>
+  {% endif %}
+</div>
 {% endblock %}
