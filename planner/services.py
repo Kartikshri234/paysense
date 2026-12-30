@@ -18,7 +18,7 @@ from .analytics import (
 )
 from .models import CategoryBudget, CategoryEstimate, DailyVaultEntry, MonthlyPlan
 from .optimizer import CategoryInput, OptimizationPlanResult, optimize_monthly_budget
-from .safe_to_spend import SafeToSpendResult, compute_safe_to_spend
+from .safe_to_spend import SafeToSpendResult, build_daily_schedule, compute_safe_to_spend
 
 NON_VARIABLE_SLUGS = {"rent", "investments", "transfers", "income"}
 EXCLUDED_REPORT_SLUGS = {"transfers", "income"}
@@ -209,6 +209,13 @@ def build_safe_to_spend_for_user(user, today: date | None = None) -> SafeToSpend
         weekend_weight=weekend_weight,
         recovery_days=profile.recovery_days,
     )
+
+
+def build_daily_schedule_for_user(user, sts: SafeToSpendResult | None = None) -> list[dict]:
+    sts = sts or build_safe_to_spend_for_user(user)
+    month_start = sts.today.replace(day=1)
+    daily_totals = get_variable_spend_by_day(user, since_date=month_start)
+    return build_daily_schedule(sts, daily_totals)
 
 
 def preview_optimized_plan(

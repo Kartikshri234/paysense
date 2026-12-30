@@ -129,4 +129,28 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+
+  const simInput = document.getElementById("simSpendInput");
+  const simOutput = document.getElementById("simSpendOutput");
+  if (simInput && simOutput) {
+    simInput.addEventListener("input", () => {
+      const extra = Number(simInput.value || 0);
+      if (!extra || extra <= 0) {
+        simOutput.textContent = "Enter an amount to preview how the next days adjust.";
+        return;
+      }
+      const remPool = Number(simInput.dataset.remaining || 0);
+      const spentToday = Number(simInput.dataset.spentToday || 0);
+      const remDays = Math.max(Number(simInput.dataset.remainingDays || 1) - 1, 1);
+      const recDays = Math.min(Math.max(Number(simInput.dataset.recoveryDays || 4), 1), remDays);
+      const newPool = remPool - spentToday - extra;
+      if (newPool <= 0) {
+        simOutput.innerHTML = `<strong class="text-danger">Over monthly variable pool by ₹${Math.round(Math.abs(newPool)).toLocaleString("en-IN")}.</strong>`;
+      } else {
+        const nextDaily = Math.round(newPool / remDays);
+        const dropPerDay = Math.round(extra / recDays);
+        simOutput.innerHTML = `New avg limit: <strong class="tabular">₹${nextDaily.toLocaleString("en-IN")}/day</strong> (~₹${dropPerDay.toLocaleString("en-IN")}/day trim over ${recDays}d).`;
+      }
+    });
+  }
 });

@@ -518,6 +518,81 @@ input[type="range"] {
   align-items: center;
 }
 
+.quick-log-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.quick-log-bar > input[type="text"] {
+  flex: 1;
+  min-width: 150px;
+}
+
+.day-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px;
+}
+
+.day-cell {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 7px;
+  font-size: 11.5px;
+  background: var(--surface);
+}
+
+.day-cell.weekend {
+  background: #f8fafc;
+}
+
+.day-cell.state-past_ok {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.day-cell.state-past_over {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.day-cell.state-today {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.day-top {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.day-amt {
+  font-weight: 700;
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+.day-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  margin-right: 3px;
+}
+.dot-ok { background: var(--good); }
+.dot-over { background: var(--danger); }
+.dot-today { background: var(--accent); }
+.dot-upcoming { background: #cbd5e1; }
+
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;

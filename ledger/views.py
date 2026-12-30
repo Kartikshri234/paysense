@@ -127,6 +127,8 @@ def add_transaction_view(request):
         )
         refresh_user_anomalies(request.user)
         messages.success(request, f"Added {direction} of ₹{amount:,.2f} ({merchant_clean}).")
+        if request.POST.get("next") == "dashboard":
+            return redirect("dashboard")
         return redirect("transactions")
 
     return render(

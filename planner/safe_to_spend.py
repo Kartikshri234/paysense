@@ -160,3 +160,48 @@ def compute_safe_to_spend(
         status=status,
         explanation=explanation,
     )
+
+
+def build_daily_schedule(
+    sts: SafeToSpendResult,
+    daily_totals: dict[date, float],
+) -> list[dict]:
+    """Return per-day planned allowance vs actual spend across the current month."""
+    year, month = sts.today.year, sts.today.month
+    days_in_month = sts.days_in_month
+    all_weights = [
+        _day_weight(date(year, month, d), sts.weekend_weight) for d in range(1, days_in_month + 1)
+    ]
+    total_weight = sum(all_weights) or float(days_in_month)
+    future_weight = sum(all_weights[sts.today.day :]) or 1.0
+    pool_after_today = max(sts.remaining_pool_start_of_day - sts.spent_today, 0.0)
+
+    schedule: list[dict] = []
+    for day_num in range(1, days_in_month + 1):
+        d = date(year, month, day_num)
+        w = all_weights[day_num - 1]
+        baseline_planned = sts.discretionary_pool * (w / total_weight) if sts.discretionary_pool > 0 else 0.0
+        actual = float(daily_totals.get(d, 0.0))
+
+        if day_num < sts.today.day:
+            planned = round(baseline_planned, 0)
+            state = "past_over" if actual > baseline_planned * 1.08 and actual > 0 else "past_ok"
+        elif day_num == sts.today.day:
+            planned = round(sts.today_allowance, 0)
+            state = "today"
+        else:
+            planned = round(pool_after_today * (w / future_weight), 0) if pool_after_today > 0 else 0.0
+            state = "upcoming"
+
+        schedule.append(
+            {
+                "day": day_num,
+                "iso": d.isoformat(),
+                "weekday": calendar.day_abbr[d.weekday()][:2],
+                "is_weekend": d.weekday() >= 5,
+                "planned": int(planned),
+                "actual": int(round(actual)),
+                "state": state,
+            }
+        )
+    return schedule

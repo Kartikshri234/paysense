@@ -14,6 +14,7 @@ from ledger.services import ensure_default_categories
 from planner.models import CategoryEstimate
 from planner.services import (
     NON_VARIABLE_SLUGS,
+    build_daily_schedule_for_user,
     build_forecast_for_user,
     build_safe_to_spend_for_user,
     get_active_fixed_total,
@@ -65,6 +66,10 @@ def dashboard_view(request):
 
     ensure_default_categories()
     sts = build_safe_to_spend_for_user(request.user, today=today)
+    daily_schedule = build_daily_schedule_for_user(request.user, sts=sts)
+    quick_categories = [
+        c for c in Category.objects.filter(user__isnull=True) if c.slug not in {"income", "transfers"}
+    ]
     forecast = build_forecast_for_user(request.user, today.year, today.month, today=today)
     cat_spend = get_month_category_spend(request.user, today.year, today.month, variable_only=False)
     cats_by_slug = {c.slug: c for c in Category.objects.filter(user__isnull=True)}
@@ -116,6 +121,8 @@ def dashboard_view(request):
             "month_name": calendar.month_name[today.month],
             "profile": profile,
             "sts": sts,
+            "daily_schedule": daily_schedule,
+            "quick_categories": quick_categories,
             "forecast": forecast,
             "projected_savings": projected_savings,
             "leakage": leakage,

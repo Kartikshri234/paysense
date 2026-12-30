@@ -50,6 +50,79 @@
   </div>
 </section>
 
+<section class="grid-main-side" style="margin-bottom:18px;">
+  <div class="card">
+    <h2>Quick-log expense</h2>
+    <form method="post" action="{% url 'add_transaction' %}" class="quick-log-bar">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="dashboard">
+      <input type="hidden" name="direction" value="debit">
+      <input type="hidden" name="tx_date" value="{{ today|date:'Y-m-d' }}">
+      <input type="number" step="1" min="1" name="amount" placeholder="₹ Amount" required style="max-width:120px;">
+      <input type="text" name="merchant" placeholder="Where? (Chai, Swiggy, Auto…)" required>
+      <select name="category_id" style="max-width:165px;">
+        {% for c in quick_categories %}
+          <option value="{{ c.id }}" {% if c.slug == 'food' %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm">Log</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>What if I spend extra today?</h2>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <input
+        type="number"
+        id="simSpendInput"
+        min="0"
+        step="50"
+        placeholder="e.g. 800"
+        data-remaining="{{ sts.remaining_pool_start_of_day }}"
+        data-spent-today="{{ sts.spent_today }}"
+        data-remaining-days="{{ sts.remaining_days }}"
+        data-recovery-days="{{ profile.recovery_days }}"
+        style="max-width:130px;"
+      >
+      <span id="simSpendOutput" class="text-muted" style="font-size:12.5px;">Enter an amount to preview how the next days adjust.</span>
+    </div>
+  </div>
+</section>
+
+<section class="card" style="margin-bottom:18px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+    <h2 style="margin:0;">Daily allowance calendar — {{ month_name }}</h2>
+    <div style="display:flex;gap:10px;font-size:11.5px;" class="text-muted">
+      <span><span class="dot dot-ok"></span> Under limit</span>
+      <span><span class="dot dot-over"></span> Over limit</span>
+      <span><span class="dot dot-today"></span> Today</span>
+      <span><span class="dot dot-upcoming"></span> Planned</span>
+    </div>
+  </div>
+  <div class="day-strip">
+    {% for d in daily_schedule %}
+      <div class="day-cell state-{{ d.state }} {% if d.is_weekend %}weekend{% endif %}" title="{{ d.iso }} · Planned ₹{{ d.planned }} · Actual ₹{{ d.actual }}">
+        <div class="day-top">{{ d.day }} <span class="text-muted">{{ d.weekday }}</span></div>
+        <div class="day-amt tabular">
+          {% if d.state == 'past_ok' or d.state == 'past_over' %}
+            ₹{{ d.actual|intcomma }}
+          {% else %}
+            ₹{{ d.planned|intcomma }}
+          {% endif %}
+        </div>
+        <div class="day-sub tabular">
+          {% if d.state == 'past_ok' or d.state == 'past_over' %}
+            / ₹{{ d.planned|intcomma }}
+          {% elif d.state == 'today' %}
+            spent ₹{{ d.actual|intcomma }}
+          {% else %}
+            limit
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
 <section class="grid-4">
   <div class="card">
     <div class="kpi-label">Monthly income</div>
