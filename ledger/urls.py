@@ -9,4 +9,5 @@ urlpatterns = [
     path("transactions/export/", views.export_csv_view, name="export_csv"),
     path("accounts/", views.accounts_view, name="accounts"),
     path("import/", views.import_view, name="import_data"),
+    path("import/sample-csv/", views.download_sample_csv_view, name="sample_csv"),
 ]

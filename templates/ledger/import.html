@@ -26,15 +26,18 @@
 
   <div class="card">
     <h2>Upload PhonePe / bank statement</h2>
-    <p class="text-muted" style="font-size:12.5px;margin:0 0 12px;">Supports CSV bank exports and text-based PhonePe / bank PDF statements (max 10 MB). Duplicate entries matching existing SMS alerts are skipped automatically.</p>
+    <p class="text-muted" style="font-size:12.5px;margin:0 0 12px;">Supports CSV bank exports, text-based PhonePe / bank PDF statements, and forwarded bank alert <code>.eml</code> emails (max 10 MB). Duplicate entries matching existing SMS alerts are skipped automatically.</p>
     <form method="post" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:14px;">
       {% csrf_token %}
       <input type="hidden" name="mode" value="file">
       <div class="form-field">
-        <label for="statement_file">Select .csv or .pdf file</label>
-        <input type="file" id="statement_file" name="statement_file" accept=".csv,.pdf" required>
+        <label for="statement_file">Select .csv, .pdf, or .eml file</label>
+        <input type="file" id="statement_file" name="statement_file" accept=".csv,.pdf,.eml" required>
       </div>
-      <button type="submit" class="btn">Upload & process</button>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button type="submit" class="btn">Upload & process</button>
+        <a href="{% url 'sample_csv' %}" class="btn btn-secondary btn-sm">Download sample CSV</a>
+      </div>
     </form>
 
     <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:12.5px;" class="text-muted">

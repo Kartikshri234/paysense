@@ -26,6 +26,7 @@ from .parsers import (
     ParsedTransaction,
     clean_merchant_name,
     parse_csv_bytes,
+    parse_eml_bytes,
     parse_pdf_bytes,
     parse_sms_batch,
 )
@@ -299,6 +300,8 @@ def process_statement_bytes(
             parsed = parse_csv_bytes(content)
         elif source_type == "pdf":
             parsed = parse_pdf_bytes(content)
+        elif source_type == "eml":
+            parsed = parse_eml_bytes(content)
         else:
             raise ValueError(f"Unsupported source type: {source_type}")
     except Exception as exc:

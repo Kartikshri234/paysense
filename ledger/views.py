@@ -189,8 +189,10 @@ def import_view(request):
                 source_type = "pdf"
             elif fname.endswith(".csv"):
                 source_type = "csv"
+            elif fname.endswith(".eml"):
+                source_type = "eml"
             else:
-                messages.error(request, "Only .csv and .pdf files are supported.")
+                messages.error(request, "Only .csv, .pdf, and .eml files are supported.")
                 return redirect("import_data")
             content = uploaded.read()
             batch = ImportBatch.objects.create(
@@ -293,3 +295,17 @@ def accounts_view(request):
         "ledger/accounts.html",
         {"accounts": accounts, "account_types": Account.ACCOUNT_TYPES},
     )
+
+
+@login_required
+def download_sample_csv_view(request):
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="sample_upi_statement.csv"'
+    writer = csv.writer(response)
+    writer.writerow(["Transaction Date", "Narration", "Debit", "Credit", "UTR"])
+    writer.writerow(["18/12/2026", "UPI/635219847512/DR/ZOMATO ONLINE/ICIC/zomato@paytm", "249.00", "", "635219847512"])
+    writer.writerow(["18/12/2026", "Paid to Sharma Chai Stall (chai@ybl)", "55.00", "", "635220118945"])
+    writer.writerow(["17/12/2026", "UPI/635198234111/DR/BLINKIT GROCERIES/YBL", "480.00", "", "635198234111"])
+    writer.writerow(["16/12/2026", "Sent to UBER INDIA SYSTEMS (uber@okaxis)", "215.00", "", "635144920188"])
+    writer.writerow(["19/12/2026", "REFUND FROM ZOMATO ONLINE", "", "249.00", "635399887766"])
+    return response
