@@ -219,7 +219,7 @@ def run_ledger_query(user, question: str, today: date | None = None) -> LedgerQu
         metric = "average"
     elif re.search(r"\bhow\s+many\b|\bcount\b|\bnumber\s+of\b", text):
         metric = "count"
-    elif re.search(r"\bsaved\b|\bsavings\b", text) and not is_credit:
+    elif re.search(r"\bsave\b|\bsaved\b|\bsavings\b", text) and not is_credit:
         metric = "savings"
     else:
         metric = "sum"
