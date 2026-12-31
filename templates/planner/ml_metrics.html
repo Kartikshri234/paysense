@@ -36,6 +36,24 @@
     </div>
   </div>
 
+  <div class="grid-2" style="margin-bottom:18px;">
+    <div class="card">
+      <h2>Macro F1 comparison (baseline vs. ML vs. hybrid)</h2>
+      <div class="chart-box-sm">
+        <canvas id="benchmarkChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Your ledger categorization confidence</h2>
+      <p class="text-muted" style="margin:-4px 0 8px;font-size:12px;">
+        Total: <strong>{{ total_tx }}</strong> · ML: {{ method_counts.ml }} · Rules: {{ method_counts.rule }} · Override: {{ method_counts.override }} · Manual: {{ method_counts.manual }}
+      </p>
+      <div class="chart-box-sm">
+        <canvas id="confidenceChart"></canvas>
+      </div>
+    </div>
+  </div>
+
   <div class="grid-2">
     <div class="card">
       <h2>Per-class F1 score (validation split)</h2>
@@ -143,4 +161,10 @@
     <p class="text-muted" style="margin:0;">No retrain runs logged yet. Click <strong>Retrain with overrides</strong> above or run <code>python manage.py retrain_categorizer</code>.</p>
   {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.PAYSENSE_ML_CHARTS = {{ ml_chart_json|safe }};</script>
+{% load static %}
+<script src="{% static 'js/ml_metrics.js' %}" defer></script>
 {% endblock %}
