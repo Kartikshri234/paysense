@@ -60,11 +60,14 @@ def is_duplicate_transaction(
         if item.is_duplicate or item.direction != direction:
             continue
 
-        # 1. Exact UTR match is conclusive across SMS + PDF/CSV.
-        if utr_norm and item.utr and utr_norm == item.utr.strip().upper():
-            return True, f"utr_match:{utr_norm}"
+        # 1. When both rows carry bank UTR/RRN numbers, trust them: equal = duplicate, different = distinct txns.
+        item_utr = (item.utr or "").strip().upper()
+        if utr_norm and item_utr:
+            if utr_norm == item_utr:
+                return True, f"utr_match:{utr_norm}"
+            continue
 
-        # 2. Fuzzy match: identical amount within a short window with similar merchant.
+        # 2. Fuzzy match only when at least one source is missing a UTR (e.g. an abbreviated SMS alert).
         if Decimal(item.amount).quantize(Decimal("0.01")) != amt:
             continue
         delta = abs(tx_datetime - item.tx_datetime)

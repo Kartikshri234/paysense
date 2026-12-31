@@ -35,6 +35,16 @@ def test_fuzzy_duplicate_without_utr():
     assert reason.startswith("fuzzy_match")
 
 
+def test_different_utrs_same_amount_and_merchant_not_duplicate():
+    existing = [
+        ExistingTxView(1, "debit", Decimal("500.00"), _dt(14, 12), "University Exam Fee", utr="111111111111")
+    ]
+    is_dup, _ = is_duplicate_transaction(
+        "debit", Decimal("500.00"), _dt(14, 13), "University Exam Fee", "222222222222", existing
+    )
+    assert is_dup is False
+
+
 def test_different_amount_not_duplicate():
     existing = [
         ExistingTxView(1, "debit", Decimal("349.00"), _dt(18, 13), "Swiggy", utr="111111111111")
