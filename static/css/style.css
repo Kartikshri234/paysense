@@ -594,6 +594,28 @@ input[type="range"] {
 .dot-today { background: var(--accent); }
 .dot-upcoming { background: #cbd5e1; }
 
+@media print {
+  .sidebar,
+  .no-print,
+  .messages {
+    display: none !important;
+  }
+  .layout {
+    grid-template-columns: 1fr !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  .main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}
+
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;

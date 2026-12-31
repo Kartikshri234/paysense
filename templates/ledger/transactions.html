@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load currency %}
 {% block title %}Transactions · PaySense{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -96,9 +96,9 @@
               <td><span class="badge">{{ tx.source }}</span></td>
               <td class="tabular" style="text-align:right;font-weight:600;white-space:nowrap;">
                 {% if tx.direction == 'credit' %}
-                  <span class="text-good">+₹{{ tx.amount|floatformat:2|intcomma }}</span>
+                  <span class="text-good">+{{ tx.amount|inr:2 }}</span>
                 {% else %}
-                  -₹{{ tx.amount|floatformat:2|intcomma }}
+                  -{{ tx.amount|inr:2 }}
                 {% endif %}
               </td>
               <td style="text-align:right;">

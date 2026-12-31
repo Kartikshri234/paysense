@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load currency %}
 {% block title %}Setup & Bills · PaySense{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -45,7 +45,7 @@
     <div>
       <h2>2. Estimated variable spend per month</h2>
       <p class="text-muted" style="margin:0 0 10px;font-size:12.5px;">
-        Enter your rough guess and optional minimum floor. Fixed bills below are locked separately. Current estimate total: <strong>₹{{ estimated_variable_total|floatformat:0|intcomma }}</strong>.
+        Enter your rough guess and optional minimum floor. Fixed bills below are locked separately. Current estimate total: <strong>{{ estimated_variable_total|inr }}</strong>.
       </p>
       <div class="table-wrap">
         <table>
@@ -89,7 +89,7 @@
   <div class="card">
     <h2>3. Fixed commitments (locked first)</h2>
     <p class="text-muted" style="margin:0 0 12px;font-size:12.5px;">
-      Total locked: <strong class="tabular">₹{{ fixed_total|floatformat:0|intcomma }}/mo</strong>
+      Total locked: <strong class="tabular">{{ fixed_total|inr }}/mo</strong>
     </p>
     <form method="post" style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
       {% csrf_token %}
@@ -138,7 +138,7 @@
                   <div class="text-muted" style="font-size:11.5px;">{{ c.get_commitment_type_display }}</div>
                 </td>
                 <td class="tabular text-muted">Day {{ c.due_day }}</td>
-                <td class="tabular" style="text-align:right;">₹{{ c.amount|floatformat:0|intcomma }}</td>
+                <td class="tabular" style="text-align:right;">{{ c.amount|inr }}</td>
                 <td style="text-align:right;">
                   <form method="post" class="inline-form">
                     {% csrf_token %}

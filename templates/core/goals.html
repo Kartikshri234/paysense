@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load currency %}
 {% block title %}Savings Goals · PaySense{% endblock %}
 {% block content %}
 <div class="page-header">
   <div>
     <h1>Savings goals</h1>
-    <p class="page-subtitle">ETA updates automatically based on your ₹{{ monthly_savings_target|floatformat:0|intcomma }}/month savings target. Vault balance: ₹{{ vault_balance|floatformat:0|intcomma }}.</p>
+    <p class="page-subtitle">ETA updates automatically based on your {{ monthly_savings_target|inr }}/month savings target. Vault balance: {{ vault_balance|inr }}.</p>
   </div>
 </div>
 
@@ -20,7 +20,7 @@
               <div>
                 <strong style="font-size:15px;">{{ g.title }}</strong>
                 <div class="text-muted tabular" style="font-size:12.5px;">
-                  ₹{{ g.saved_amount|floatformat:0|intcomma }} saved of ₹{{ g.target_amount|floatformat:0|intcomma }}
+                  {{ g.saved_amount|inr }} saved of {{ g.target_amount|inr }}
                   {% if g.target_date %}· target date {{ g.target_date|date:"d M Y" }}{% endif %}
                 </div>
               </div>

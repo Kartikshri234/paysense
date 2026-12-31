@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load currency %}
 {% block title %}Monthly Plan · PaySense{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -18,15 +18,15 @@
       {% csrf_token %}
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
         <label for="savingsSlider" style="font-weight:600;">Monthly savings target</label>
-        <div class="kpi-value tabular text-good" id="savingsValue">₹{{ preview.effective_savings|floatformat:0|intcomma }}</div>
+        <div class="kpi-value tabular text-good" id="savingsValue">{{ preview.effective_savings|inr }}</div>
       </div>
       <div class="slider-wrap">
         <input type="range" id="savingsSlider" min="0" max="{{ slider_max }}" step="250" value="{{ preview.requested_savings|floatformat:0 }}" data-url="{% url 'api_optimize' %}">
       </div>
       <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:14px;" class="text-muted tabular">
         <span>₹0</span>
-        <span>50/30/20 rule: ₹{{ preview.baseline_50_30_20_savings|floatformat:0|intcomma }}</span>
-        <span>Max feasible: ₹{{ preview.achievable_max_savings|floatformat:0|intcomma }}</span>
+        <span>50/30/20 rule: {{ preview.baseline_50_30_20_savings|inr }}</span>
+        <span>Max feasible: {{ preview.achievable_max_savings|inr }}</span>
       </div>
       <input type="hidden" name="savings_target" id="savingsHidden" value="{{ preview.effective_savings|floatformat:0 }}">
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
@@ -43,15 +43,15 @@
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
       <div>
         <div class="kpi-label">Income</div>
-        <div class="mini-stat-val tabular">₹{{ preview.monthly_income|floatformat:0|intcomma }}</div>
+        <div class="mini-stat-val tabular">{{ preview.monthly_income|inr }}</div>
       </div>
       <div>
         <div class="kpi-label">Fixed bills locked</div>
-        <div class="mini-stat-val tabular">₹{{ preview.fixed_total|floatformat:0|intcomma }}</div>
+        <div class="mini-stat-val tabular">{{ preview.fixed_total|inr }}</div>
       </div>
       <div>
         <div class="kpi-label">Flexible pool</div>
-        <div class="mini-stat-val tabular" id="poolValue">₹{{ preview.discretionary_pool|floatformat:0|intcomma }}</div>
+        <div class="mini-stat-val tabular" id="poolValue">{{ preview.discretionary_pool|inr }}</div>
       </div>
       <div>
         <div class="kpi-label">Est. daily allowance</div>
@@ -98,14 +98,14 @@
               <td>
                 {% if a.is_essential %}<span class="badge badge-accent">Essential</span>{% else %}<span class="badge">Flexible</span>{% endif %}
               </td>
-              <td class="tabular text-muted" style="text-align:right;">₹{{ a.reference_amount|floatformat:0|intcomma }}</td>
-              <td class="tabular text-muted" style="text-align:right;">₹{{ a.baseline_amount|floatformat:0|intcomma }}</td>
-              <td class="tabular" style="text-align:right;font-weight:700;">₹{{ a.planned_amount|floatformat:0|intcomma }}</td>
+              <td class="tabular text-muted" style="text-align:right;">{{ a.reference_amount|inr }}</td>
+              <td class="tabular text-muted" style="text-align:right;">{{ a.baseline_amount|inr }}</td>
+              <td class="tabular" style="text-align:right;font-weight:700;">{{ a.planned_amount|inr }}</td>
               <td class="tabular" style="text-align:right;">
                 {% if a.change_amount < 0 %}
-                  <span class="text-danger">₹{{ a.change_amount|floatformat:0|intcomma }} ({{ a.change_pct }}%)</span>
+                  <span class="text-danger">{{ a.change_amount|inr }} ({{ a.change_pct }}%)</span>
                 {% elif a.change_amount > 0 %}
-                  <span class="text-good">+₹{{ a.change_amount|floatformat:0|intcomma }}</span>
+                  <span class="text-good">{{ a.change_amount|inr_signed }}</span>
                 {% else %}
                   <span class="text-muted">₹0</span>
                 {% endif %}
