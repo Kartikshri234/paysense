@@ -109,3 +109,20 @@ class SavingsGoal(models.Model):
 
     def __str__(self) -> str:
         return f"{self.title} ({self.progress_pct}%)"
+
+
+class AuditEvent(models.Model):
+    """Tracks security-relevant and data-lifecycle actions per user."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="audit_events"
+    )
+    action = models.CharField(max_length=48, db_index=True)
+    detail = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.user.username}:{self.action}"

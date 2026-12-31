@@ -8,4 +8,6 @@ urlpatterns = [
     path("logout/", views.logout_view, name="logout"),
     path("onboarding/", views.onboarding_view, name="onboarding"),
     path("goals/", views.goals_view, name="goals"),
+    path("privacy/", views.privacy_view, name="privacy"),
+    path("privacy/export/", views.export_my_data_view, name="privacy_export"),
 ]

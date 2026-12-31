@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import FinancialProfile, FixedCommitment, SavingsGoal
+from .models import AuditEvent, FinancialProfile, FixedCommitment, SavingsGoal
 
 
 @admin.register(FinancialProfile)
@@ -16,3 +16,9 @@ class FixedCommitmentAdmin(admin.ModelAdmin):
 @admin.register(SavingsGoal)
 class SavingsGoalAdmin(admin.ModelAdmin):
     list_display = ("user", "title", "saved_amount", "target_amount", "target_date", "priority")
+
+
+@admin.register(AuditEvent)
+class AuditEventAdmin(admin.ModelAdmin):
+    list_display = ("user", "action", "detail", "created_at")
+    list_filter = ("action",)

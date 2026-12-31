@@ -28,6 +28,7 @@
         <a href="{% url 'accounts' %}" class="{% if request.resolver_match.url_name == 'accounts' %}active{% endif %}">Accounts</a>
         <a href="{% url 'onboarding' %}" class="{% if request.resolver_match.url_name == 'onboarding' %}active{% endif %}">Setup & Bills</a>
         <a href="{% url 'ml_metrics' %}" class="{% if request.resolver_match.url_name == 'ml_metrics' %}active{% endif %}">ML Metrics</a>
+        <a href="{% url 'privacy' %}" class="{% if request.resolver_match.url_name == 'privacy' %}active{% endif %}">Privacy & Audit</a>
       </nav>
       <div class="sidebar-footer">
         <div style="margin-bottom:8px;">Signed in as <strong>{{ user.username }}</strong></div>

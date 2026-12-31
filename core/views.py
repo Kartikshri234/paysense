@@ -6,12 +6,13 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.db.models import Sum
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from ledger.models import Category, Transaction
+from ledger.models import Account, Category, GmailConnection, ImportBatch, MerchantOverride, Transaction
 from ledger.services import ensure_default_categories
-from planner.models import CategoryEstimate
+from planner.models import CategoryEstimate, DailyVaultEntry, MonthlyPlan
 from planner.services import (
     NON_VARIABLE_SLUGS,
     build_daily_schedule_for_user,
@@ -25,7 +26,7 @@ from planner.services import (
     get_recurring_for_user,
     get_vault_total_balance,
 )
-from .models import FixedCommitment, SavingsGoal
+from .models import AuditEvent, FixedCommitment, SavingsGoal
 
 
 def register_view(request):
@@ -293,3 +294,124 @@ def goals_view(request):
             "vault_balance": get_vault_total_balance(request.user),
         },
     )
+
+
+@login_required
+def privacy_view(request):
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        confirm = (request.POST.get("confirm_text") or "").strip().upper()
+        if action == "wipe_ledger":
+            if confirm != "WIPE":
+                messages.error(request, "Type WIPE in the confirmation box to clear financial data.")
+                return redirect("privacy")
+            tx_count = Transaction.objects.filter(user=request.user).count()
+            Transaction.objects.filter(user=request.user).delete()
+            ImportBatch.objects.filter(user=request.user).delete()
+            MerchantOverride.objects.filter(user=request.user).delete()
+            MonthlyPlan.objects.filter(user=request.user).delete()
+            DailyVaultEntry.objects.filter(user=request.user).delete()
+            AuditEvent.objects.create(
+                user=request.user,
+                action="data_wiped",
+                detail=f"Cleared {tx_count} transactions, plans, overrides, and vault entries",
+            )
+            messages.success(request, f"Cleared {tx_count} transactions and derived planning data.")
+            return redirect("privacy")
+
+        if action == "delete_account":
+            if confirm != "DELETE":
+                messages.error(request, "Type DELETE in the confirmation box to delete your account.")
+                return redirect("privacy")
+            user = request.user
+            logout(request)
+            user.delete()
+            messages.info(request, "Your account and all stored data have been permanently deleted.")
+            return redirect("login")
+
+    counts = {
+        "transactions": Transaction.objects.filter(user=request.user).count(),
+        "imports": ImportBatch.objects.filter(user=request.user).count(),
+        "accounts": Account.objects.filter(user=request.user).count(),
+        "overrides": MerchantOverride.objects.filter(user=request.user).count(),
+        "plans": MonthlyPlan.objects.filter(user=request.user).count(),
+        "gmail_connected": GmailConnection.objects.filter(user=request.user).exists(),
+    }
+    audit_events = AuditEvent.objects.filter(user=request.user)[:25]
+    return render(
+        request,
+        "core/privacy.html",
+        {"counts": counts, "audit_events": audit_events},
+    )
+
+
+@login_required
+def export_my_data_view(request):
+    profile = get_or_create_profile(request.user)
+    payload = {
+        "exported_at": timezone.now().isoformat(),
+        "username": request.user.username,
+        "profile": {
+            "monthly_income": float(profile.monthly_income),
+            "savings_target": float(profile.savings_target),
+            "payday_day": profile.payday_day,
+            "recovery_days": profile.recovery_days,
+            "rollover_preference": profile.rollover_preference,
+        },
+        "fixed_commitments": [
+            {
+                "name": c.name,
+                "amount": float(c.amount),
+                "due_day": c.due_day,
+                "type": c.commitment_type,
+                "is_active": c.is_active,
+            }
+            for c in FixedCommitment.objects.filter(user=request.user)
+        ],
+        "goals": [
+            {
+                "title": g.title,
+                "target_amount": float(g.target_amount),
+                "saved_amount": float(g.saved_amount),
+                "target_date": g.target_date.isoformat() if g.target_date else None,
+            }
+            for g in SavingsGoal.objects.filter(user=request.user)
+        ],
+        # Masked identifiers only — never export raw encrypted tokens or secrets.
+        "accounts": [
+            {
+                "label": a.label,
+                "account_type": a.account_type,
+                "vpa_masked": a.vpa_masked,
+                "last4_masked": a.last4_masked,
+            }
+            for a in Account.objects.filter(user=request.user)
+        ],
+        "transactions": [
+            {
+                "datetime": timezone.localtime(t.tx_datetime).isoformat(),
+                "direction": t.direction,
+                "amount": float(t.amount),
+                "merchant": t.merchant_clean,
+                "category": t.category.slug if t.category else "other",
+                "vpa_masked": t.vpa_masked,
+                "utr": t.utr,
+                "source": t.source,
+                "is_duplicate": t.is_duplicate,
+                "is_self_transfer": t.is_self_transfer,
+                "is_refund": t.is_refund,
+                "is_anomaly": t.is_anomaly,
+                "categorized_by": t.categorized_by,
+                "ml_confidence": t.ml_confidence,
+            }
+            for t in Transaction.objects.filter(user=request.user).select_related("category")
+        ],
+    }
+    AuditEvent.objects.create(
+        user=request.user,
+        action="data_exported",
+        detail=f"Downloaded portable JSON archive ({len(payload['transactions'])} transactions)",
+    )
+    resp = JsonResponse(payload, json_dumps_params={"indent": 2})
+    resp["Content-Disposition"] = 'attachment; filename="paysense_data_export.json"'
+    return resp
