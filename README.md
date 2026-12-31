@@ -13,8 +13,25 @@ A personal finance and budgeting app built for Indian UPI spending. Paste bank/P
 - **Daily Safe-to-Spend engine & calendar strip:** Locks fixed commitments (rent, hostel, WiFi, SIP, EMIs) and savings target first, applies weekday/weekend spend weights learned from history, spreads overspend recovery across several days instead of dropping tomorrow to ₹0, shows a day-by-day allowance strip across the month, includes a quick-log expense bar + live *"What if I spend ₹X today?"* recovery calculator, and lets you lock daily surplus into a savings vault.
 - **Ask your ledger (`/ask/`):** Deterministic natural-language Q&A (*"How much did I spend on food on weekends last month?"*, *"Top 5 merchants this year"*, *"Small payments under 100"*) mapped to safe read-only Django ORM queries with an auditable filter trace — zero hallucinated math.
 - **Constraint-optimized monthly plan:** Uses `scipy.optimize` (SLSQP) to solve for category caps that hit your savings target while protecting essential categories (groceries, health, bills, travel). Includes a live **What-If savings slider** comparing the optimized plan against a 50/30/20 baseline and updating goal ETAs.
-- **Analytics & alerts:** Reality check (your onboarding guesses vs. trailing actual spend), micro-spend leakage tracker (`≤ ₹100` payments), recurring UPI autopay detection via interval clustering, anomaly flags (per-category robust z-score + Isolation Forest), and P10–P90 cumulative spend forecasts.
-- **Privacy & security:** VPAs and account suffixes are encrypted at rest with Fernet and masked in the UI. `.gitignore` blocks `.env`, local SQLite DBs, and personal PDF/CSV files from ever being committed.
+- **Analytics & alerts:** Reality check (your onboarding guesses vs. trailing actual spend), micro-spend leakage tracker (`≤ ₹100` payments), recurring UPI autopay detection with one-click **Lock as fixed bill**, month-close review + printable/PDF report & JSON export, anomaly flags (per-category robust z-score + Isolation Forest), and P10–P90 cumulative spend forecasts.
+- **Privacy, audit & Indian formatting:** VPAs, account suffixes, and Gmail tokens are encrypted at rest with Fernet and masked in the UI. `/privacy/` adds an `AuditEvent` log, portable JSON archive export, ledger wipe, and permanent account deletion. Custom `inr` / `inr_signed` template filters format amounts cleanly with Indian lakh/crore grouping (`₹1,92,000`, `-₹3,550`). `.gitignore` blocks `.env`, local SQLite DBs, and personal PDF/CSV files from ever being committed.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["SMS / CSV / PDF / .eml / Gmail OAuth"] --> B["Parsers & Normalization"]
+    B --> C["UTR + Fuzzy Deduplication<br/>Self-Transfer & Refund Detection"]
+    C --> D["Fernet Encryption<br/>Masked VPAs & Account IDs"]
+    D --> E["Hybrid Categorizer<br/>Char+Word TF-IDF + Rule Fallback"]
+    E --> F["PostgreSQL / SQLite Ledger<br/>(+ AuditEvent & ModelRun)"]
+    F --> G["ML Analytics<br/>Anomaly · Recurring · P10–P90 Forecast"]
+    F --> H["Safe-to-Spend Engine &<br/>SciPy SLSQP Budget Optimizer"]
+    F --> I["Ask Ledger Q&A<br/>Deterministic ORM Queries"]
+    G --> J["Django Templates + DRF APIs<br/>Chart.js Dashboards"]
+    H --> J
+    I --> J
+```
 
 ## Tech stack
 
