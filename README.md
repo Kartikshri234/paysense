@@ -66,15 +66,10 @@ cp .env.example .env
 
 python manage.py migrate
 python -m ml.evaluate
-python scripts/seed_demo.py
 python manage.py runserver
 ```
 
-Open `http://127.0.0.1:8000` and sign in with the seeded demo account:
-- Username: `demo`
-- Password: `paysense123`
-
-To test SMS parsing quickly, copy samples from `ml/data/sample_upi_messages.txt` into `/import/`.
+Open `http://127.0.0.1:8000/register/` to create your own account, complete **Setup & Bills** (`/onboarding/`), and import your real data on `/import/` (PhonePe/bank PDF or CSV statements, pasted UPI SMS alerts, forwarded `.eml` emails, or read-only Gmail OAuth sync). A downloadable CSV format example is available directly on `/import/`.
 
 ## Running with Docker Compose (PostgreSQL + Redis + Celery)
 
@@ -102,7 +97,6 @@ ml/         Synthetic UPI dataset, hybrid categorizer, evaluation, anomaly, recu
 planner/    Safe-to-Spend engine, SciPy budget optimizer, analytics, DRF APIs
 templates/  Server-rendered Django templates
 static/     Stylesheet and Chart.js / fetch scripts
-scripts/    Demo data seeder
 tests/      Unit and integration tests
 ```
 

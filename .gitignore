@@ -22,7 +22,6 @@ media/
 staticfiles/
 *.pdf
 *.csv
-!ml/data/sample_upi_messages.txt
 
 # ML generated model binaries
 ml/artifacts/*.joblib
