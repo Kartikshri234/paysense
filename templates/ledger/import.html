@@ -47,6 +47,50 @@
 </div>
 
 <div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+    <div>
+      <h2>Sync Gmail bank alerts (read-only)</h2>
+      <p class="text-muted" style="font-size:12.5px;margin:0 0 12px;">
+        Connect Gmail with <code>gmail.readonly</code> scope to automatically fetch HDFC, ICICI, SBI, Axis, PhonePe, and GPay alert emails, parse UTRs, and deduplicate against your existing ledger. Tokens are Fernet-encrypted at rest.
+      </p>
+    </div>
+    {% if gmail_connection %}
+      <span class="badge badge-good">Connected: {{ gmail_connection.email|default:"Gmail" }}</span>
+    {% elif gmail_configured %}
+      <span class="badge">Not connected</span>
+    {% else %}
+      <span class="badge badge-warn">OAuth env vars not set</span>
+    {% endif %}
+  </div>
+
+  {% if gmail_connection %}
+    <form method="post" action="{% url 'gmail_sync' %}" style="display:flex;flex-direction:column;gap:10px;">
+      {% csrf_token %}
+      <div class="form-field">
+        <label for="gmail_query">Gmail search filter</label>
+        <input type="text" id="gmail_query" name="query" value="{{ gmail_connection.last_query|default:default_gmail_query }}">
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button type="submit" class="btn">Sync bank alerts now</button>
+        {% if gmail_connection.last_synced_at %}
+          <span class="text-muted" style="font-size:12.5px;">Last synced: {{ gmail_connection.last_synced_at|date:"d M, H:i" }}</span>
+        {% endif %}
+      </div>
+    </form>
+    <form method="post" action="{% url 'gmail_disconnect' %}" style="margin-top:10px;">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-secondary btn-sm">Disconnect Gmail</button>
+    </form>
+  {% elif gmail_configured %}
+    <a href="{% url 'gmail_connect' %}" class="btn">Connect Gmail (read-only)</a>
+  {% else %}
+    <div style="font-size:12.5px;" class="text-muted">
+      Add <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code> to your <code>.env</code>, and register <code>{{ gmail_redirect_uri }}</code> as an authorized redirect URI in Google Cloud Console.
+    </div>
+  {% endif %}
+</div>
+
+<div class="card">
   <h2>Recent import history</h2>
   {% if batches %}
     <div class="table-wrap">

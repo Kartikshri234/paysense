@@ -2,16 +2,27 @@ import base64
 import csv
 from datetime import datetime
 from decimal import Decimal
+import secrets
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from .dedup import build_dedup_hash
-from .models import Account, Category, ImportBatch, Transaction
+from .gmail import (
+    GmailSyncError,
+    build_auth_url,
+    exchange_code_for_tokens,
+    fetch_user_email,
+    is_gmail_configured,
+    save_gmail_tokens,
+    sync_gmail_alerts,
+)
+from .models import Account, Category, GmailConnection, ImportBatch, Transaction
 from .parsers import clean_merchant_name
 from .security import encrypt_value, mask_last4, mask_vpa
 from .services import (
@@ -21,7 +32,7 @@ from .services import (
     record_user_category_override,
     refresh_user_anomalies,
 )
-from .tasks import import_sms_task, import_statement_task
+from .tasks import import_sms_task, import_statement_task, sync_gmail_task
 
 
 @login_required
@@ -221,7 +232,110 @@ def import_view(request):
         return redirect("import_data")
 
     batches = ImportBatch.objects.filter(user=request.user)[:12]
-    return render(request, "ledger/import.html", {"batches": batches})
+    gmail_connection = GmailConnection.objects.filter(user=request.user).first()
+    gmail_redirect_uri = settings.GOOGLE_OAUTH_REDIRECT_URI or request.build_absolute_uri(
+        reverse("gmail_callback")
+    )
+    return render(
+        request,
+        "ledger/import.html",
+        {
+            "batches": batches,
+            "gmail_connection": gmail_connection,
+            "gmail_configured": is_gmail_configured(),
+            "gmail_redirect_uri": gmail_redirect_uri,
+            "default_gmail_query": GmailConnection.DEFAULT_QUERY,
+        },
+    )
+
+
+def _gmail_redirect_uri(request) -> str:
+    return settings.GOOGLE_OAUTH_REDIRECT_URI or request.build_absolute_uri(reverse("gmail_callback"))
+
+
+@login_required
+def gmail_connect_view(request):
+    if not is_gmail_configured():
+        messages.error(
+            request,
+            "Set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in .env to connect Gmail.",
+        )
+        return redirect("import_data")
+    state = secrets.token_urlsafe(24)
+    request.session["gmail_oauth_state"] = state
+    return redirect(build_auth_url(state=state, redirect_uri=_gmail_redirect_uri(request)))
+
+
+@login_required
+def gmail_callback_view(request):
+    expected_state = request.session.pop("gmail_oauth_state", None)
+    state = request.GET.get("state", "")
+    if not expected_state or not state or not secrets.compare_digest(expected_state, state):
+        messages.error(request, "Invalid Gmail OAuth state. Please try connecting again.")
+        return redirect("import_data")
+
+    if request.GET.get("error"):
+        messages.error(request, f"Gmail authorization cancelled: {request.GET.get('error')}")
+        return redirect("import_data")
+
+    code = request.GET.get("code", "").strip()
+    if not code:
+        messages.error(request, "Missing authorization code from Google.")
+        return redirect("import_data")
+
+    try:
+        tokens = exchange_code_for_tokens(code, redirect_uri=_gmail_redirect_uri(request))
+        access_token = tokens.get("access_token", "")
+        email = fetch_user_email(access_token) if access_token else ""
+        save_gmail_tokens(request.user, tokens, email=email)
+    except GmailSyncError as exc:
+        messages.error(request, str(exc))
+        return redirect("import_data")
+
+    messages.success(request, f"Connected read-only Gmail sync ({email or 'Google account'}).")
+    return redirect("import_data")
+
+
+@login_required
+def gmail_sync_view(request):
+    if request.method != "POST":
+        return redirect("import_data")
+
+    conn = GmailConnection.objects.filter(user=request.user).first()
+    if conn is None:
+        messages.error(request, "Connect a Gmail account first.")
+        return redirect("import_data")
+
+    query = (request.POST.get("query") or conn.last_query or GmailConnection.DEFAULT_QUERY).strip()
+    batch = ImportBatch.objects.create(
+        user=request.user,
+        source_type="gmail",
+        filename=conn.email or "Gmail",
+        status="pending",
+    )
+    if settings.CELERY_TASK_ALWAYS_EAGER:
+        batch = sync_gmail_alerts(request.user, query=query, batch=batch)
+    else:
+        sync_gmail_task.delay(request.user.id, batch.id, query)
+
+    if batch.status == "failed":
+        messages.error(request, batch.error_message or "Gmail sync failed.")
+    elif batch.status == "pending":
+        messages.info(request, "Gmail sync queued in the background.")
+    else:
+        messages.success(
+            request,
+            f"Gmail sync complete: {batch.imported_count} imported, {batch.duplicate_count} duplicates skipped.",
+        )
+    return redirect("import_data")
+
+
+@login_required
+def gmail_disconnect_view(request):
+    if request.method == "POST":
+        GmailConnection.objects.filter(user=request.user).delete()
+        messages.info(request, "Disconnected Gmail account.")
+    return redirect("import_data")
 
 
 @login_required

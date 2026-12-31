@@ -10,4 +10,8 @@ urlpatterns = [
     path("accounts/", views.accounts_view, name="accounts"),
     path("import/", views.import_view, name="import_data"),
     path("import/sample-csv/", views.download_sample_csv_view, name="sample_csv"),
+    path("import/gmail/connect/", views.gmail_connect_view, name="gmail_connect"),
+    path("import/gmail/callback/", views.gmail_callback_view, name="gmail_callback"),
+    path("import/gmail/sync/", views.gmail_sync_view, name="gmail_sync"),
+    path("import/gmail/disconnect/", views.gmail_disconnect_view, name="gmail_disconnect"),
 ]

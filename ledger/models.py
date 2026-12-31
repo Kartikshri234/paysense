@@ -77,6 +77,8 @@ class ImportBatch(models.Model):
         ("sms", "SMS / Alert Messages"),
         ("csv", "CSV Statement"),
         ("pdf", "PDF Statement"),
+        ("eml", "Email Alert (.eml)"),
+        ("gmail", "Gmail Bank Alerts"),
         ("manual", "Manual Entry"),
     ]
     STATUSES = [
@@ -204,3 +206,25 @@ class MerchantOverride(models.Model):
 
     def __str__(self) -> str:
         return f"{self.normalized_merchant} -> {self.category.slug}"
+
+
+class GmailConnection(models.Model):
+    DEFAULT_QUERY = (
+        "(UPI OR debited OR credited OR PhonePe OR GPay OR Paytm OR HDFC OR ICICI OR SBI OR Axis) "
+        "newer_than:30d"
+    )
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="gmail_connection"
+    )
+    email = models.EmailField(blank=True)
+    access_token_encrypted = models.TextField(blank=True)
+    refresh_token_encrypted = models.TextField(blank=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_query = models.CharField(max_length=255, default=DEFAULT_QUERY)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"GmailConnection({self.user.username}: {self.email or 'pending'})"

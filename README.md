@@ -6,7 +6,7 @@ A personal finance and budgeting app built for Indian UPI spending. Paste bank/P
 
 ## What it does
 
-- **Statement, SMS & email ingestion:** Parses PhonePe/bank PDF statements (`pdfplumber`), CSV exports, multi-line UPI SMS alerts, and forwarded `.eml` bank alert emails (`Rs.` / `INR` / `₹`, UTR/RRN, VPAs, account suffix, refund hints). Includes a one-click sample CSV download on `/import/`.
+- **Statement, SMS & email ingestion:** Parses PhonePe/bank PDF statements (`pdfplumber`), CSV exports, multi-line UPI SMS alerts, forwarded `.eml` bank alert emails, and read-only **Gmail OAuth sync** (`gmail.readonly`, Fernet-encrypted tokens) (`Rs.` / `INR` / `₹`, UTR/RRN, VPAs, account suffix, refund hints). Includes a one-click sample CSV download on `/import/`.
 - **Accounts & encrypted UPI handles:** Manage personal bank accounts and UPI IDs on `/accounts/` (Fernet-encrypted at rest, masked on display) to improve self-transfer detection.
 - **Deduplication & cleanup:** Matches exact UTRs and fuzzy amount/time/merchant windows so importing both an SMS alert and a bank statement doesn't double-count. Flags self-transfers and refunds separately.
 - **Hybrid ML categorizer & model registry:** Word + character n-gram TF-IDF Logistic Regression handles truncated narrations like `UPI/6352.../DR/ZOMAT/ICIC`. Low-confidence predictions fall back to keyword rules, manual category corrections persist as user overrides, and `manage.py retrain_categorizer` (or `/ml-metrics/`) retrains with a regression guard logged to `ModelRun`.
@@ -91,5 +91,4 @@ tests/      Unit and integration tests
 
 ## Roadmap
 
-- Read-only Gmail OAuth sync for bank/UPI debit alert emails
 - Account Aggregator (Setu AA sandbox) connector for consent-based bank feeds
