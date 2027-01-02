@@ -155,6 +155,14 @@ class Transaction(models.Model):
     is_duplicate = models.BooleanField(default=False)
     is_self_transfer = models.BooleanField(default=False)
     is_refund = models.BooleanField(default=False)
+    is_reimbursed = models.BooleanField(default=False)
+    paired_transaction = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="paired_by",
+    )
     is_anomaly = models.BooleanField(default=False)
     anomaly_score = models.FloatField(null=True, blank=True)
     anomaly_reason = models.CharField(max_length=255, blank=True)
@@ -180,6 +188,7 @@ class Transaction(models.Model):
             and not self.is_duplicate
             and not self.is_self_transfer
             and not self.is_refund
+            and not self.is_reimbursed
         )
 
     def __str__(self) -> str:

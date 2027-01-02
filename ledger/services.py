@@ -125,6 +125,7 @@ def refresh_user_anomalies(user) -> int:
             is_duplicate=False,
             is_self_transfer=False,
             is_refund=False,
+            is_reimbursed=False,
             tx_datetime__gte=cutoff,
         ).select_related("category")
     )

@@ -14,6 +14,61 @@
   </div>
 </div>
 
+{% if reimbursement_candidates %}
+  <div class="card" style="margin-bottom:18px;border-left:4px solid var(--accent);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap;">
+      <div>
+        <h2 style="margin:0;">Potential reimbursements & split-bill pairs ({{ reimbursement_candidates|length }})</h2>
+        <p class="text-muted" style="margin:2px 0 0;font-size:12.5px;">Matching debits and credits with identical amounts within a few days. Pairing removes both sides from spend/income totals so pass-through payments don't inflate your budget.</p>
+      </div>
+      <form method="post" action="{% url 'pair_reimbursement' %}">
+        {% csrf_token %}
+        <input type="hidden" name="mode" value="all">
+        <button type="submit" class="btn btn-sm">Pair all ({{ reimbursement_candidates|length }})</button>
+      </form>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Paid out (Debit)</th>
+            <th>Received back (Credit)</th>
+            <th>Gap</th>
+            <th style="text-align:right;">Amount</th>
+            <th style="text-align:right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in reimbursement_candidates %}
+            <tr>
+              <td>
+                <strong>{{ p.debit.merchant_clean }}</strong>
+                <div class="text-muted tabular" style="font-size:11.5px;">{{ p.debit.tx_datetime|date:"d M Y" }}</div>
+              </td>
+              <td>
+                <strong>{{ p.credit.merchant_clean }}</strong>
+                <div class="text-muted tabular" style="font-size:11.5px;">{{ p.credit.tx_datetime|date:"d M Y" }}</div>
+              </td>
+              <td class="text-muted tabular">
+                {% if p.day_diff == 0 %}Same day{% elif p.day_diff > 0 %}+{{ p.day_diff }}d{% else %}{{ p.day_diff }}d{% endif %}
+              </td>
+              <td class="tabular" style="text-align:right;font-weight:700;">{{ p.amount|inr }}</td>
+              <td style="text-align:right;">
+                <form method="post" action="{% url 'pair_reimbursement' %}" class="inline-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="debit_id" value="{{ p.debit.id }}">
+                  <input type="hidden" name="credit_id" value="{{ p.credit.id }}">
+                  <button type="submit" class="btn btn-secondary btn-sm">Confirm pair</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
 <div class="card">
   <form method="get" class="filters-bar">
     <div>
@@ -77,6 +132,7 @@
                   {% if tx.is_duplicate %}<span class="badge badge-warn">Duplicate skipped</span>{% endif %}
                   {% if tx.is_self_transfer %}<span class="badge">Self transfer</span>{% endif %}
                   {% if tx.is_refund %}<span class="badge badge-good">Refund</span>{% endif %}
+                  {% if tx.is_reimbursed %}<span class="badge badge-accent">Reimbursed</span>{% endif %}
                   {% if tx.is_anomaly %}<span class="badge badge-danger" title="{{ tx.anomaly_reason }}">Unusual</span>{% endif %}
                 </div>
               </td>
@@ -101,7 +157,13 @@
                   -{{ tx.amount|inr:2 }}
                 {% endif %}
               </td>
-              <td style="text-align:right;">
+              <td style="text-align:right;white-space:nowrap;">
+                {% if tx.is_reimbursed %}
+                  <form method="post" action="{% url 'unpair_reimbursement' tx.id %}" class="inline-form">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary btn-sm">Undo</button>
+                  </form>
+                {% endif %}
                 <form method="post" action="{% url 'delete_transaction' tx.id %}" class="inline-form">
                   {% csrf_token %}
                   <button type="submit" class="btn btn-danger btn-sm">Delete</button>

@@ -24,6 +24,12 @@ from .gmail import (
 )
 from .models import Account, Category, GmailConnection, ImportBatch, Transaction
 from .parsers import clean_merchant_name
+from .reimbursements import (
+    find_reimbursement_candidates,
+    pair_all_reimbursements,
+    pair_reimbursement,
+    unpair_reimbursement,
+)
 from .security import encrypt_value, mask_last4, mask_vpa
 from .services import (
     ensure_default_categories,
@@ -70,6 +76,7 @@ def transactions_view(request):
             Q(merchant_clean__icontains=q) | Q(merchant_raw__icontains=q) | Q(utr__icontains=q)
         )
 
+    candidates = find_reimbursement_candidates(request.user)
     return render(
         request,
         "ledger/transactions.html",
@@ -77,6 +84,7 @@ def transactions_view(request):
             "transactions": qs[:200],
             "total_count": qs.count(),
             "categories": categories,
+            "reimbursement_candidates": candidates,
             "filters": {
                 "category": cat_slug,
                 "direction": direction,
@@ -351,6 +359,8 @@ def export_csv_view(request):
             flags.append("self_transfer")
         if tx.is_refund:
             flags.append("refund")
+        if tx.is_reimbursed:
+            flags.append("reimbursed")
         if tx.is_anomaly:
             flags.append("anomaly")
         writer.writerow(
@@ -409,6 +419,33 @@ def accounts_view(request):
         "ledger/accounts.html",
         {"accounts": accounts, "account_types": Account.ACCOUNT_TYPES},
     )
+
+
+@login_required
+def pair_reimbursement_view(request):
+    if request.method == "POST":
+        if request.POST.get("mode") == "all":
+            count = pair_all_reimbursements(request.user)
+            messages.success(request, f"Paired {count} reimbursement / split-bill match(es). Budgets updated.")
+        else:
+            try:
+                dr_id = int(request.POST.get("debit_id") or 0)
+                cr_id = int(request.POST.get("credit_id") or 0)
+            except ValueError:
+                dr_id, cr_id = 0, 0
+            if pair_reimbursement(request.user, dr_id, cr_id):
+                messages.success(request, "Marked pair as reimbursed and removed from spend/income totals.")
+            else:
+                messages.error(request, "Could not pair those transactions.")
+    return redirect(request.META.get("HTTP_REFERER") or "transactions")
+
+
+@login_required
+def unpair_reimbursement_view(request, tx_id: int):
+    if request.method == "POST":
+        if unpair_reimbursement(request.user, tx_id):
+            messages.info(request, "Unpaired reimbursement. Both entries now count in totals again.")
+    return redirect(request.META.get("HTTP_REFERER") or "transactions")
 
 
 @login_required

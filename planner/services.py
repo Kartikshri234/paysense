@@ -69,6 +69,7 @@ def _valid_debit_qs(user):
             is_duplicate=False,
             is_self_transfer=False,
             is_refund=False,
+            is_reimbursed=False,
         )
         .select_related("category")
     )
@@ -335,6 +336,7 @@ def get_yearly_summary_for_user(user, year: int) -> dict:
         is_duplicate=False,
         is_self_transfer=False,
         is_refund=False,
+        is_reimbursed=False,
     ).select_related("category")
     for tx in txs:
         slug = tx.category.slug if tx.category else "other"

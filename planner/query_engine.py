@@ -245,7 +245,9 @@ def run_ledger_query(user, question: str, today: date | None = None) -> LedgerQu
     ]
 
     if metric == "savings":
-        qs = Transaction.objects.filter(user=user, is_duplicate=False, is_self_transfer=False, is_refund=False)
+        qs = Transaction.objects.filter(
+            user=user, is_duplicate=False, is_self_transfer=False, is_refund=False, is_reimbursed=False
+        )
         if start_date:
             qs = qs.filter(tx_datetime__date__gte=start_date)
             audit_parts.append(f".filter(tx_datetime__date__gte='{start_date}')")
@@ -280,6 +282,7 @@ def run_ledger_query(user, question: str, today: date | None = None) -> LedgerQu
         direction=direction,
         is_duplicate=False,
         is_self_transfer=False,
+        is_reimbursed=False,
     ).select_related("category")
     if direction == "debit":
         qs = qs.filter(is_refund=False).exclude(category__slug="transfers")

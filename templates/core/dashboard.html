@@ -22,6 +22,9 @@
     <p class="hero-meta">{{ sts.explanation }}</p>
     <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap;">
       <a class="btn btn-secondary btn-sm" href="{% url 'monthly_plan' %}">Adjust monthly plan</a>
+      {% if reimbursement_count %}
+        <a class="btn btn-secondary btn-sm" href="{% url 'transactions' %}">Review {{ reimbursement_count }} split/reimbursement pair{{ reimbursement_count|pluralize }}</a>
+      {% endif %}
       {% if sts.suggested_vault_lock > 0 %}
         <button id="lockVaultBtn" class="btn btn-sm" data-amount="{{ sts.suggested_vault_lock }}" data-url="{% url 'api_vault_lock' %}">
           Lock {{ sts.suggested_vault_lock|inr }} to vault

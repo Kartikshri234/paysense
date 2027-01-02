@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from ledger.models import Account, Category, GmailConnection, ImportBatch, MerchantOverride, Transaction
+from ledger.reimbursements import find_reimbursement_candidates
 from ledger.services import ensure_default_categories
 from planner.models import CategoryEstimate, DailyVaultEntry, MonthlyPlan
 from planner.services import (
@@ -99,6 +100,7 @@ def dashboard_view(request):
     )
     projected_savings = round(sts.monthly_income - forecast.projected_p50, 2)
     goals = get_goals_with_eta(request.user, max(sts.savings_target, 0.0))[:3]
+    reimbursement_count = len(find_reimbursement_candidates(request.user))
 
     forecast_payload = {
         "labels": forecast.labels,
@@ -131,6 +133,7 @@ def dashboard_view(request):
             "recent_txs": recent_txs,
             "anomalies": anomalies,
             "goals": goals,
+            "reimbursement_count": reimbursement_count,
             "vault_balance": get_vault_total_balance(request.user),
             "forecast_json": json.dumps(forecast_payload),
             "breakdown_json": json.dumps(breakdown_payload),
