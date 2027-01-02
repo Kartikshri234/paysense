@@ -120,10 +120,10 @@ def test_nl_ledger_query_engine_and_routes(client):
     assert "29,500" in r_save.headline
 
     client.force_login(user)
-    assert client.get(reverse("ask_ledger") + "?q=food+this+month").status_code == 200
+    assert client.get(reverse("ask_ledger") + "?q=food+in+December+2026").status_code == 200
     assert client.get(reverse("accounts")).status_code == 200
     api_ask = client.post(
-        reverse("api_ask_ledger"), data={"question": "top merchants this month"}, content_type="application/json"
+        reverse("api_ask_ledger"), data={"question": "top merchants in December 2026"}, content_type="application/json"
     )
     assert api_ask.status_code == 200
     assert api_ask.json()["headline"] == "Zomato Online"
